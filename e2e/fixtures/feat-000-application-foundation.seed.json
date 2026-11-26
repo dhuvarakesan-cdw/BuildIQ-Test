@@ -1,100 +1,154 @@
 {
   "featureId": "FEAT-000",
-  "name": "Application Foundation",
-  "app": {
-    "id": "APP-PTMA",
-    "name": "Daily Tasks",
-    "description": "Personal Task Management Application foundation",
-    "route": {
+  "featureName": "Application Foundation",
+  "records": {
+    "REC-FEAT-000-STATIC-APP-LOAD": {
+      "id": "REC-FEAT-000-STATIC-APP-LOAD",
+      "type": "scenario-context",
+      "routeId": "ROUTE-001",
+      "appId": "APP-PTMA-FOUNDATION",
+      "description": "Root route context for the static React application shell."
+    },
+    "REC-FEAT-000-LOCALSTORAGE-ENVELOPE": {
+      "id": "REC-FEAT-000-LOCALSTORAGE-ENVELOPE",
+      "type": "scenario-context",
+      "storageId": "STORAGE-001",
+      "envelopeId": "ENV-FEAT-000-TASKS-V1",
+      "taskIds": [
+        "TASK-FEAT-000-PENDING-001",
+        "TASK-FEAT-000-COMPLETED-002"
+      ],
+      "description": "Browser localStorage context for a versioned task envelope."
+    },
+    "REC-FEAT-000-BROWSER-ONLY-CONSTRAINTS": {
+      "id": "REC-FEAT-000-BROWSER-ONLY-CONSTRAINTS",
+      "type": "scenario-context",
+      "storageId": "STORAGE-001",
+      "disallowedCapabilities": [
+        "backend-task-crud",
+        "accounts",
+        "authentication",
+        "collaboration",
+        "notifications",
+        "cloud-sync"
+      ],
+      "description": "Foundation constraints for the static browser-only task application."
+    },
+    "REC-FEAT-000-RESPONSIVE-KEYBOARD-SHELL": {
+      "id": "REC-FEAT-000-RESPONSIVE-KEYBOARD-SHELL",
+      "type": "scenario-context",
+      "viewportIds": [
+        "VIEWPORT-FEAT-000-MOBILE",
+        "VIEWPORT-FEAT-000-DESKTOP"
+      ],
+      "landmarkIds": [
+        "LANDMARK-FEAT-000-HEADER",
+        "LANDMARK-FEAT-000-NAVIGATION",
+        "LANDMARK-FEAT-000-MAIN"
+      ],
+      "description": "Responsive and keyboard-accessible shell context."
+    },
+    "ROUTE-001": {
       "id": "ROUTE-001",
+      "type": "route",
       "path": "/"
     },
-    "storage": {
-      "type": "localStorage",
-      "key": "ptma.tasks.v1",
-      "schemaVersion": 1,
-      "prototypeNote": "Tasks stay in this browser with localStorage and clearing browser storage removes saved tasks."
+    "STORAGE-001": {
+      "id": "STORAGE-001",
+      "type": "browser-storage",
+      "api": "localStorage",
+      "key": "ptma-tasks-v1",
+      "operations": [
+        "getItem",
+        "setItem",
+        "removeItem"
+      ]
     },
-    "runtime": {
-      "frontend": "React + Vite + JavaScript + CSS + React Hooks",
-      "backend": "none"
-    }
-  },
-  "tasks": [],
-  "approvedStatuses": [
-    "Pending",
-    "In Progress",
-    "Completed"
-  ],
-  "approvedPriorities": [
-    "",
-    "Low",
-    "Medium",
-    "High"
-  ],
-  "routeLabels": [
-    {
-      "id": "dashboard",
-      "label": "Dashboard"
-    },
-    {
-      "id": "tasks",
-      "label": "Task list"
-    },
-    {
-      "id": "create",
-      "label": "Create task"
-    }
-  ],
-  "contexts": [
-    {
-      "id": "CTX-FEAT-000-SHELL-NAVIGATION",
-      "description": "Empty local task state with the application shell on the root route.",
-      "uses": {
-        "appId": "APP-PTMA",
-        "routeId": "ROUTE-001",
-        "routeLabelIds": [
-          "dashboard",
-          "tasks",
-          "create"
+    "ENV-FEAT-000-TASKS-V1": {
+      "id": "ENV-FEAT-000-TASKS-V1",
+      "type": "localStorage-envelope",
+      "storageKey": "ptma-tasks-v1",
+      "value": {
+        "schemaVersion": 1,
+        "tasks": [
+          {
+            "id": "TASK-FEAT-000-PENDING-001",
+            "title": "Prepare morning task list",
+            "description": "Draft the personal work items for today's browser-local task list.",
+            "dueDate": "2026-12-01",
+            "priority": "medium",
+            "status": "pending",
+            "tags": [
+              "planning"
+            ]
+          },
+          {
+            "id": "TASK-FEAT-000-COMPLETED-002",
+            "title": "Archive yesterday's notes",
+            "description": "Move completed notes into the local personal task record.",
+            "dueDate": "2026-11-30",
+            "priority": "low",
+            "status": "completed",
+            "tags": [
+              "admin"
+            ]
+          }
         ],
-        "taskCount": 0
+        "updatedAt": "2026-11-26T00:00:00.000Z"
       }
     },
-    {
-      "id": "CTX-FEAT-000-APPROVED-TASK-VALUES",
-      "description": "Approved status and priority vocabulary for task records.",
-      "uses": {
-        "statuses": [
-          "Pending",
-          "In Progress",
-          "Completed"
-        ],
-        "priorities": [
-          "",
-          "Low",
-          "Medium",
-          "High"
-        ]
-      }
+    "TASK-FEAT-000-PENDING-001": {
+      "id": "TASK-FEAT-000-PENDING-001",
+      "type": "task-record",
+      "envelopeId": "ENV-FEAT-000-TASKS-V1",
+      "title": "Prepare morning task list",
+      "description": "Draft the personal work items for today's browser-local task list.",
+      "dueDate": "2026-12-01",
+      "priority": "medium",
+      "status": "pending",
+      "tags": [
+        "planning"
+      ]
     },
-    {
-      "id": "CTX-FEAT-000-BUILD-TEST-STRUCTURE",
-      "description": "Frontend application structure expected by the foundation.",
-      "uses": {
-        "frontendRoot": "frontend",
-        "requiredFiles": [
-          "frontend/package.json",
-          "frontend/vite.config.js",
-          "frontend/index.html",
-          "frontend/src/main.jsx",
-          "frontend/src/App.jsx",
-          "frontend/src/components/AppShell.jsx",
-          "frontend/src/domain/taskModel.js",
-          "frontend/jest.config.cjs",
-          "frontend/src/test/setup.js"
-        ]
-      }
+    "TASK-FEAT-000-COMPLETED-002": {
+      "id": "TASK-FEAT-000-COMPLETED-002",
+      "type": "task-record",
+      "envelopeId": "ENV-FEAT-000-TASKS-V1",
+      "title": "Archive yesterday's notes",
+      "description": "Move completed notes into the local personal task record.",
+      "dueDate": "2026-11-30",
+      "priority": "low",
+      "status": "completed",
+      "tags": [
+        "admin"
+      ]
+    },
+    "VIEWPORT-FEAT-000-MOBILE": {
+      "id": "VIEWPORT-FEAT-000-MOBILE",
+      "type": "viewport",
+      "width": 390,
+      "height": 844
+    },
+    "VIEWPORT-FEAT-000-DESKTOP": {
+      "id": "VIEWPORT-FEAT-000-DESKTOP",
+      "type": "viewport",
+      "width": 1280,
+      "height": 800
+    },
+    "LANDMARK-FEAT-000-HEADER": {
+      "id": "LANDMARK-FEAT-000-HEADER",
+      "type": "landmark",
+      "name": "application header"
+    },
+    "LANDMARK-FEAT-000-NAVIGATION": {
+      "id": "LANDMARK-FEAT-000-NAVIGATION",
+      "type": "landmark",
+      "name": "primary navigation"
+    },
+    "LANDMARK-FEAT-000-MAIN": {
+      "id": "LANDMARK-FEAT-000-MAIN",
+      "type": "landmark",
+      "name": "task content"
     }
-  ]
+  }
 }
