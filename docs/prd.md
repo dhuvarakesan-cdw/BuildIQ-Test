@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD)
 
-> Keep requirement IDs stable after approval so downstream ARD and feature specifications retain traceability.
+> Replace all `<PLACEHOLDER>` values. Keep requirement IDs stable after approval so downstream ARD and feature specifications retain traceability.
 
 ## Document Metadata
 
@@ -8,92 +8,96 @@
 - **Document ID:** PRD-PTMA
 - **Version:** 0.1
 - **Status:** Draft
-- **Owner:** TBD
-- **Contributors:** Product stakeholder, PRD agent
+- **Owner:** Product Manager
+- **Contributors:** Engineering TBD
 - **Last Updated:** 2026-11-26
 
 ---
 
 ## 1. Executive Summary
 
-The Personal Task Management Application is a simple React-based, frontend-only task management app for individual professionals or students managing daily tasks on one device. It allows users to create, view, edit, delete, search, filter, and track tasks with statuses, priorities, due dates, and a summary dashboard.
+The Personal Task Management Application is a simple React-based single-user web app for small-business employees who need to quickly capture, organize, update, and track daily tasks. The first release focuses on core task management workflows: create, view, edit, delete, and track tasks with title, description, due date, priority, and completion status.
 
-The expected value is a lightweight local tracker that helps users avoid forgetting or losing track of daily tasks without requiring accounts, backend services, cloud sync, collaboration, notifications, recurring tasks, or external integrations. Data is stored locally in the browser using `localStorage`.
+The app will store tasks in browser local storage, requiring no backend, accounts, collaboration, notifications, or cloud sync. Its expected value is a lightweight, low-friction tool that helps individual users manage daily work without training.
 
 ## 2. Problem Statement
 
-Individual professionals or students can forget or lose track of daily tasks when they rely on lightweight notes, memory, or fragmented personal tracking methods. The app addresses this by providing a simple local task tracker with task lifecycle management, status tracking, prioritization, due dates, search, filtering, and a dashboard summary.
-
-Evidence for the problem is based on stakeholder observation that users lose track of daily tasks (assumption); no formal user research evidence is available yet.
+Small-business employees need a lightweight way to capture and organize daily tasks. The current evidence is an assumed small-business need for lightweight daily task organization; no measured evidence is available yet. Without a simple dedicated tool, users may rely on ad hoc lists or memory, making it harder to consistently view, prioritize, and complete daily work.
 
 ## 3. Product Vision
 
-The target end state is a responsive, easy-to-use React application that lets a user manage daily tasks from creation through completion on a single device. The app should make the current workload visible, preserve task data locally across browser sessions, and allow users to quickly find, filter, update, or remove tasks.
+The target end state is a responsive, accessible React web application where an individual user can open the app, see their saved tasks, add new tasks quickly, update progress, prioritize work, and maintain a clear view of pending, in-progress, and completed tasks from the same browser.
 
 ## 4. Goals and Success Measures
 
 ### 4.1 Goals
 
-- Enable users to manage the full daily task lifecycle quickly: create, view, edit, delete, filter, and update status.
-- Provide a clear dashboard summary of total tasks and counts by status and priority.
-- Preserve tasks reliably in the same browser using `localStorage` until the user deletes tasks or clears browser storage.
-- Deliver a responsive interface for modern desktop and mobile browsers.
+- Enable small-business employees to complete core daily task CRUD flows without training.
+- Provide clear task tracking through status, due date, priority, filtering, and sorting.
+- Deliver a lightweight single-user app using React and browser local storage without backend complexity.
 
 ### 4.2 Success Measures
 
 | ID | Measure | Baseline | Target | Measurement Method |
 |---|---|---:|---:|---|
-| KPI-001 | Task CRUD completion | No implemented app capability | All Must-priority CRUD acceptance criteria pass | Functional acceptance testing |
-| KPI-002 | Local persistence | No implemented app capability | Tasks remain available after browser refresh/reopen in the same browser | Persistence acceptance testing with `localStorage` |
-| KPI-003 | Search and filter success | No implemented app capability | Search and selected filters return only matching tasks in acceptance tests | Functional acceptance testing |
-| KPI-004 | Responsive usability | No implemented app capability | Core flows are usable at common mobile, tablet, and desktop widths | Responsive UI acceptance testing |
+| KPI-001 | Core acceptance test pass rate for CRUD, filtering, sorting, validation, and delete-warning flows | No app exists | 100% | Functional acceptance test results before release |
+| KPI-002 | User training required to complete create, view, edit, delete, and status-update flows | No app exists | None | Pilot observation of first-time users |
 
 ## 5. Scope
 
 ### 5.1 In Scope
 
-- Task creation with title, description, due date, priority, and default status.
-- Viewing task lists and individual task details sufficient to understand each task.
-- Editing existing task fields.
-- Deleting tasks after user confirmation.
-- Updating task status to Pending, In Progress, or Completed.
-- Dashboard summary showing total tasks plus counts by status and priority.
-- Search by title and description.
-- Filtering by status, priority, and due date presets.
-- Default task ordering by creation time newest first, with optional due date and priority sorting.
-- Responsive UI using React.js, JavaScript, CSS, React Hooks, and `localStorage`.
+- Single-user React web application.
+- Create, view, edit, and delete tasks.
+- Track tasks using pending, in-progress, and completed states.
+- Store title, description, due date, priority, and completion status for each task.
+- Filter tasks by status.
+- Sort tasks by due date or priority.
+- Validate required fields.
+- Warn users before deleting tasks.
+- Persist tasks in browser local storage.
+- Responsive and accessible UI for common desktop and mobile browsers.
+- Should-have task search.
+- Could-have task categories or tags.
 
 ### 5.2 Out of Scope
 
-- User accounts and authentication.
-- Backend services, APIs, external databases, or cloud sync.
-- Collaboration or shared task lists.
+- User accounts or authentication.
+- Collaboration, shared task lists, or task assignment.
+- Backend database, API service, or cloud sync.
 - Notifications or reminders.
-- Recurring tasks.
-- External integrations.
-- Production analytics, revenue tracking, or retention analytics.
+- Enterprise-grade audit logs or security controls.
+- Calendar view, analytics dashboard, recurring tasks, and mobile-native app delivery.
 
 ## 6. Personas and Users
 
-### PERSONA-001 — Individual Daily Task Manager
+### PERSONA-001 — Small-Business Employee
 
-- **Description:** An individual professional or student managing their own daily tasks on one device.
-- **Primary Need:** A lightweight local tracker to create, find, prioritize, and complete daily tasks.
-- **Key Pain Point:** They forget or lose track of daily tasks when tasks are not organized in one clear place.
+- **Description:** An individual employee at a small business managing their own daily work tasks.
+- **Primary Need:** Quickly capture, organize, and track daily tasks without training or administrative setup.
+- **Key Pain Point:** Daily work can be scattered or hard to prioritize without a lightweight task list.
+
+### PERSONA-002 — Small-Business Owner
+
+- **Description:** A business stakeholder affected by whether employees can manage their own work effectively.
+- **Primary Need:** A simple, low-maintenance tool that employees can adopt without support burden.
+- **Key Pain Point:** Complex team-management tools can be unnecessary for individual daily task tracking.
 
 ## 7. Assumptions and Dependencies
 
 ### Assumptions
 
-- ASM-001 — Users forgetting or losing track of daily tasks is based on stakeholder observation, not formal research.
-- ASM-002 — Users will use the app on one device and one browser profile because there is no backend, account system, or cloud sync.
-- ASM-003 — Acceptance testing is sufficient to measure first-release success for this small frontend-only product.
+- ASM-001 — The first release is intended for one user per browser profile and device.
+- ASM-002 — Users accept browser local storage as sufficient persistence for the first release.
+- ASM-003 — Search will match task title and description unless clarified otherwise.
+- ASM-004 — Categories or tags will be optional labels if implemented.
+- ASM-005 — No fixed release deadline applies; release occurs when Must-priority requirements are accepted.
 
 ### Dependencies
 
-- DEP-001 — The implementation uses React.js, JavaScript, CSS, React Hooks, and browser `localStorage`.
-- DEP-002 — User browsers must support `localStorage`.
-- DEP-003 — The app depends on the same browser storage remaining available; clearing browser storage removes saved tasks.
+- DEP-001 — React frontend framework and associated build tooling are available.
+- DEP-002 — Target browsers support browser local storage.
+- DEP-003 — Pilot participants are available for rollout validation.
 
 ## 8. Functional Requirements
 
@@ -105,19 +109,17 @@ The target end state is a responsive, easy-to-use React application that lets a 
 
 **Requirement**
 
-The system shall allow users to create a task with a required title and optional description, due date, and priority.
+The system shall allow a user to create a task with title, description, due date, priority, and completion status.
 
 **Business Rationale**
 
-Task creation is the core input flow required for users to capture daily work before it is forgotten.
+Users need a fast way to capture daily tasks with enough information to organize and track them.
 
 **Acceptance Criteria**
 
-1. A user can save a task when the title field contains at least one non-whitespace character.
-2. A newly created task is displayed in the task list after saving.
-3. A newly created task has status Pending by default.
-4. A user cannot save a task with an empty or whitespace-only title and sees a validation message.
-5. Optional description, due date, and priority fields can be left blank without blocking task creation.
+1. Given a user enters valid task details, when they save the task, then the task appears in the task list with all entered fields displayed or available for viewing.
+2. Given the user closes and reopens the app in the same browser, when local storage remains available, then the created task is still present.
+3. Given the user omits a required field, when they attempt to save, then the system prevents creation and displays a validation message.
 
 ---
 
@@ -129,18 +131,17 @@ Task creation is the core input flow required for users to capture daily work be
 
 **Requirement**
 
-The system shall display saved tasks in a task list with enough information for users to understand each task.
+The system shall display saved tasks in a task list that includes each task’s title, due date, priority, and completion status.
 
 **Business Rationale**
 
-Users need immediate visibility into captured tasks to avoid losing track of daily work.
+Users need a clear daily overview to decide what to work on next.
 
 **Acceptance Criteria**
 
-1. Saved tasks appear in the task list with title, status, and priority when available.
-2. Saved tasks show due date when a due date exists.
-3. The default task list order is creation time newest first.
-4. When no tasks exist, the app displays an empty state instead of a blank list.
+1. Given one or more tasks exist, when the user opens the app, then the task list displays those tasks.
+2. Given no tasks exist, when the user opens the app, then the system displays an empty-state message.
+3. Given a task has title, due date, priority, and status values, when it appears in the list, then those values are visible in the list.
 
 ---
 
@@ -152,18 +153,17 @@ Users need immediate visibility into captured tasks to avoid losing track of dai
 
 **Requirement**
 
-The system shall allow users to edit an existing task’s title, description, due date, priority, and status.
+The system shall allow a user to edit an existing task’s title, description, due date, priority, and completion status.
 
 **Business Rationale**
 
-Daily tasks change over time, and users need to keep task details accurate without recreating tasks.
+Daily task details change, and users need to keep their task list accurate.
 
 **Acceptance Criteria**
 
-1. A user can open an existing task for editing.
-2. A user can update task fields and save the changes.
-3. The updated task details are reflected in the task list after saving.
-4. A user cannot save edits that leave the title empty or whitespace-only and sees a validation message.
+1. Given an existing task, when the user updates valid task fields and saves, then the task list reflects the updated values.
+2. Given the user enters invalid edited values, when they attempt to save, then the system prevents the update and displays a validation message.
+3. Given the user cancels editing, when they return to the task list, then the original task values remain unchanged.
 
 ---
 
@@ -175,22 +175,21 @@ Daily tasks change over time, and users need to keep task details accurate witho
 
 **Requirement**
 
-The system shall allow users to delete an existing task after confirming the deletion.
+The system shall allow a user to delete an existing task after showing a warning confirmation.
 
 **Business Rationale**
 
-Users need to remove tasks that are no longer relevant while avoiding accidental deletion.
+Users need to remove obsolete tasks while avoiding accidental data loss.
 
 **Acceptance Criteria**
 
-1. Selecting delete for a task presents a confirmation step before removal.
-2. Confirming deletion removes the task from the visible task list.
-3. Canceling deletion leaves the task unchanged in the task list.
-4. A deleted task does not reappear after browser refresh when storage is persisted.
+1. Given an existing task, when the user chooses delete, then the system displays a confirmation warning before deletion.
+2. Given the user confirms deletion, when the action completes, then the task is removed from the task list and local storage.
+3. Given the user cancels deletion, when the confirmation closes, then the task remains unchanged.
 
 ---
 
-### PRD-FR-005 — Update Task Status
+### PRD-FR-005 — Track Task Status
 
 - **Priority:** Must
 - **Feature:** FEAT-002
@@ -198,22 +197,21 @@ Users need to remove tasks that are no longer relevant while avoiding accidental
 
 **Requirement**
 
-The system shall allow users to update task status to Pending, In Progress, or Completed.
+The system shall allow a user to set each task status to pending, in progress, or completed.
 
 **Business Rationale**
 
-Status tracking helps users understand what has not started, what is underway, and what is complete.
+Users need to track progress across daily tasks and distinguish work that is not started, active, or done.
 
 **Acceptance Criteria**
 
-1. Each task supports exactly the statuses Pending, In Progress, and Completed.
-2. A user can change a task from any supported status to another supported status.
-3. The task list reflects the updated status after the change.
-4. Dashboard status counts update after a status change.
+1. Given a task exists, when the user changes its status to pending, in progress, or completed, then the selected status is saved.
+2. Given a task status is changed, when the user reloads the app in the same browser, then the latest status persists.
+3. Given the task list displays tasks, then each task shows one of the supported statuses only.
 
 ---
 
-### PRD-FR-006 — Assign Priority
+### PRD-FR-006 — Filter Tasks by Status
 
 - **Priority:** Must
 - **Feature:** FEAT-002
@@ -221,304 +219,234 @@ Status tracking helps users understand what has not started, what is underway, a
 
 **Requirement**
 
-The system shall allow users to assign Low, Medium, or High priority to a task.
+The system shall allow a user to filter the task list by completion status.
 
 **Business Rationale**
 
-Priority helps users distinguish more important daily work from lower-importance tasks.
+Users need to focus on pending, in-progress, or completed tasks depending on their daily workflow.
 
 **Acceptance Criteria**
 
-1. A task priority, when set, is limited to Low, Medium, or High.
-2. A user can create a task without setting a priority.
-3. A user can update a task priority to Low, Medium, High, or blank.
-4. Dashboard priority counts update when task priorities are created, changed, or removed.
+1. Given tasks exist in multiple statuses, when the user filters by pending, then only pending tasks are shown.
+2. Given tasks exist in multiple statuses, when the user filters by in progress, then only in-progress tasks are shown.
+3. Given tasks exist in multiple statuses, when the user filters by completed, then only completed tasks are shown.
+4. Given a filter is cleared or set to all, then tasks across all statuses are shown.
 
 ---
 
-### PRD-FR-007 — Dashboard Summary
+### PRD-FR-007 — Sort Tasks
 
 - **Priority:** Must
-- **Feature:** FEAT-003
+- **Feature:** FEAT-002
 - **Persona:** PERSONA-001
 
 **Requirement**
 
-The system shall display a dashboard summary with total tasks plus counts by status and priority.
+The system shall allow a user to sort tasks by due date or priority.
 
 **Business Rationale**
 
-A summary view gives users quick visibility into workload and task distribution.
+Users need to identify urgent or important tasks quickly.
 
 **Acceptance Criteria**
 
-1. The dashboard displays the total number of saved tasks.
-2. The dashboard displays counts for Pending, In Progress, and Completed tasks.
-3. The dashboard displays counts for Low, Medium, and High priority tasks.
-4. Dashboard counts update after task creation, edit, status change, priority change, and deletion.
+1. Given tasks have different due dates, when the user sorts by due date, then tasks appear ordered by due date.
+2. Given tasks have different priority values, when the user sorts by priority, then tasks appear ordered by priority.
+3. Given the user changes the sort option, then the task list updates without deleting or changing task data.
 
 ---
 
 ### PRD-FR-008 — Search Tasks
 
-- **Priority:** Must
-- **Feature:** FEAT-004
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall allow users to search tasks by title and description.
-
-**Business Rationale**
-
-Search helps users quickly find relevant tasks as their local task list grows.
-
-**Acceptance Criteria**
-
-1. Entering a search query filters the visible task list to tasks with matching title or description text.
-2. Tasks without matching title or description text are hidden while the search query is active.
-3. Clearing the search query restores the task list subject to any active filters.
-4. When no tasks match the search query, the app displays a no-results empty state.
-
----
-
-### PRD-FR-009 — Filter Tasks
-
-- **Priority:** Must
-- **Feature:** FEAT-004
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall allow users to filter tasks by status, priority, and due date presets.
-
-**Business Rationale**
-
-Filtering helps users focus on the subset of daily tasks most relevant to their immediate context.
-
-**Acceptance Criteria**
-
-1. A user can filter tasks by status: all, Pending, In Progress, or Completed.
-2. A user can filter tasks by priority: all, Low, Medium, or High.
-3. A user can filter tasks by due date preset: all, overdue, today, upcoming, or no due date.
-4. Combining filters shows only tasks matching all active filter criteria.
-5. When no tasks match the selected filters, the app displays a no-results empty state.
-
----
-
-### PRD-FR-010 — Sort Tasks
-
 - **Priority:** Should
+- **Feature:** FEAT-003
+- **Persona:** PERSONA-001
+
+**Requirement**
+
+The system shall allow a user to search tasks by keyword across task title and description (assumption).
+
+**Business Rationale**
+
+Search can help users locate tasks quickly as their list grows.
+
+**Acceptance Criteria**
+
+1. Given tasks exist with matching and non-matching titles or descriptions, when the user enters a keyword, then only matching tasks are shown.
+2. Given no tasks match the keyword, when the search is applied, then the system displays a no-results message.
+3. Given the search field is cleared, then the task list returns to the active filter and sort state.
+
+---
+
+### PRD-FR-009 — Categorize or Tag Tasks
+
+- **Priority:** Could
 - **Feature:** FEAT-004
 - **Persona:** PERSONA-001
 
 **Requirement**
 
-The system shall allow users to optionally sort tasks by due date and priority in addition to the default newest-first order.
+The system shall allow a user to add optional categories or tags to tasks (assumption).
 
 **Business Rationale**
 
-Optional sorting helps users review tasks by urgency or importance without changing the default lightweight experience.
+Categories or tags may help users organize tasks by work area if the first-release scope allows it.
 
 **Acceptance Criteria**
 
-1. The default sort order is creation time newest first.
-2. A user can select a due date sort option.
-3. A user can select a priority sort option.
-4. Changing sort order rearranges visible tasks without changing task data.
-
----
-
-### PRD-FR-011 — Persist Tasks Locally
-
-- **Priority:** Must
-- **Feature:** FEAT-005
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall persist task data in the same browser using `localStorage` until the user deletes tasks or clears browser storage.
-
-**Business Rationale**
-
-Persistence is required for the app to be useful across browser refreshes and sessions while remaining frontend-only.
-
-**Acceptance Criteria**
-
-1. Created tasks remain available after page refresh in the same browser.
-2. Edited task values remain available after page refresh in the same browser.
-3. Deleted tasks remain removed after page refresh in the same browser.
-4. The app does not require a backend service, external database, or network connection to read saved local tasks.
+1. Given category or tag support is enabled, when the user adds a label to a task, then the label is saved with the task.
+2. Given a labeled task exists, when the task is displayed, then the label is visible or available in the task detail view.
+3. Given the user removes a label from a task, then the label no longer appears after saving.
 
 ## 9. Non-Functional Requirements
 
-### PRD-NFR-001 — Responsive Layout
+### PRD-NFR-001 — Responsive UI
 
 - **Category:** Accessibility
 - **Priority:** Must
 
 **Requirement**
 
-The system shall provide a responsive layout usable on modern desktop and mobile browsers at common mobile, tablet, and desktop widths.
+The system shall provide a responsive UI that supports common desktop and mobile browser viewport sizes.
 
 **Acceptance Criteria**
 
-1. Core flows for create, view, edit, delete, status update, search, and filter are usable without horizontal scrolling at common mobile, tablet, and desktop widths.
+1. Given the app is opened on common desktop and mobile browser viewport sizes, then task creation, viewing, editing, deletion, filtering, and sorting controls remain visible and usable without horizontal scrolling.
 
 ---
 
-### PRD-NFR-002 — Local-Only Privacy
+### PRD-NFR-002 — Accessible Core Controls
+
+- **Category:** Accessibility
+- **Priority:** Must
+
+**Requirement**
+
+The system shall make core task-management controls operable with accessible labels and keyboard navigation.
+
+**Acceptance Criteria**
+
+1. Given a keyboard-only user opens the app, then they can navigate to and operate create, edit, delete, status, filter, sort, and save controls.
+2. Given a form field or control is present, then it has an accessible name that describes its purpose.
+
+---
+
+### PRD-NFR-003 — Local Data Persistence
 
 - **Category:** Privacy
 - **Priority:** Must
 
 **Requirement**
 
-The system shall keep task data local to the user’s browser and shall not transmit task data to a backend, external database, or third-party integration.
+The system shall store task data only in browser local storage for the first release.
 
 **Acceptance Criteria**
 
-1. Task create, read, update, delete, search, filter, and dashboard operations function without sending task data to a backend or external database.
-
----
-
-### PRD-NFR-003 — Basic Accessibility
-
-- **Category:** Accessibility
-- **Priority:** Should
-
-**Requirement**
-
-The system shall support basic accessible use of forms, controls, and task management flows.
-
-**Acceptance Criteria**
-
-1. Input fields and interactive controls have accessible labels or text names.
-2. Validation and empty-state messages are visible to users when triggered.
-3. Core task actions are operable using standard keyboard navigation.
-
----
-
-### PRD-NFR-004 — Reliable Local Persistence
-
-- **Category:** Availability
-- **Priority:** Must
-
-**Requirement**
-
-The system shall save and retrieve task data from `localStorage` reliably for supported browser sessions where browser storage is available and not cleared.
-
-**Acceptance Criteria**
-
-1. After creating or editing a task, refreshing the page restores the saved task state from `localStorage`.
-2. If browser storage is cleared by the user or browser, previously saved task data is no longer expected to be available.
+1. Given a task is created or updated, then task data is persisted in browser local storage.
+2. Given the first-release app is used, then it does not require a backend network request to save, retrieve, update, or delete tasks.
 
 ## 10. User Journeys
 
-### JOURNEY-001 — Create And Track A Daily Task
+### JOURNEY-001 — Create and Track a Daily Task
 
 1. The user opens the task management app.
-2. The user creates a task with a title and optional description, due date, and priority.
-3. The app saves the task with Pending status and displays it in the task list and dashboard totals.
-4. The user updates the status to In Progress or Completed as work progresses.
-5. The dashboard updates status and priority counts.
+2. The user creates a task with title, description, due date, priority, and pending status.
+3. The task appears in the task list and persists in browser local storage.
+4. The user changes the status to in progress and later completed.
+5. The updated task status is shown in the task list.
 
-**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-005, PRD-FR-007, PRD-FR-011, PRD-NFR-004
+**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-005, PRD-NFR-003
 
-### JOURNEY-002 — Find And Focus Tasks
+### JOURNEY-002 — Organize the Task List
 
-1. The user enters a search query or selects status, priority, or due date filters.
-2. The app updates the visible task list to show matching tasks only.
-3. If no task matches, the app displays a no-results state.
-4. The user clears search or filters to restore the broader task list.
+1. The user opens a task list containing tasks with multiple statuses, due dates, and priorities.
+2. The user filters the list to show pending tasks.
+3. The user sorts the filtered list by due date or priority.
+4. The task list updates to show only matching tasks in the selected order.
 
-**Related Requirements:** PRD-FR-008, PRD-FR-009, PRD-FR-010, PRD-NFR-001
+**Related Requirements:** PRD-FR-006, PRD-FR-007, PRD-NFR-001
 
-### JOURNEY-003 — Maintain Task List Accuracy
+### JOURNEY-003 — Update or Remove a Task
 
-1. The user opens an existing task to edit its details.
-2. The user saves valid changes or sees validation when the title is missing.
-3. The user deletes a task and confirms the deletion.
-4. The task list and dashboard update to reflect the changes.
+1. The user selects an existing task to edit.
+2. The user changes task details and saves valid updates.
+3. The updated task appears in the task list.
+4. The user chooses to delete the task.
+5. The system shows a warning, and the task is deleted only after confirmation.
 
-**Related Requirements:** PRD-FR-003, PRD-FR-004, PRD-FR-007, PRD-FR-011, PRD-NFR-004
+**Related Requirements:** PRD-FR-003, PRD-FR-004, PRD-NFR-002
 
 ## 11. Feature Breakdown
 
-### FEAT-001 — Task CRUD
+### FEAT-001 — Core Task CRUD
 
-- **Summary:** Create, view, edit, and delete tasks with validation, empty states, and delete confirmation.
+- **Summary:** Create, view, edit, and delete tasks with required validation and delete warning confirmation.
 - **Priority:** Must
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-NFR-001, PRD-NFR-003
-- **Expected Spec File:** `specs/FEAT-001-task-crud.spec.md`
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-NFR-001, PRD-NFR-002, PRD-NFR-003
+- **Expected Spec File:** `specs/FEAT-001-core-task-crud.spec.md`
 
-### FEAT-002 — Task Status And Priority
+### FEAT-002 — Task Tracking and Organization
 
-- **Summary:** Support task statuses Pending, In Progress, and Completed, plus Low, Medium, and High priority values.
+- **Summary:** Track task status and organize task lists through status filtering and due date or priority sorting.
 - **Priority:** Must
-- **Related Requirements:** PRD-FR-005, PRD-FR-006, PRD-FR-007
-- **Expected Spec File:** `specs/FEAT-002-task-status-and-priority.spec.md`
+- **Related Requirements:** PRD-FR-005, PRD-FR-006, PRD-FR-007, PRD-NFR-001, PRD-NFR-002
+- **Expected Spec File:** `specs/FEAT-002-task-tracking-and-organization.spec.md`
 
-### FEAT-003 — Dashboard Summary
+### FEAT-003 — Task Search
 
-- **Summary:** Display total tasks and counts by status and priority.
-- **Priority:** Must
-- **Related Requirements:** PRD-FR-007
-- **Expected Spec File:** `specs/FEAT-003-dashboard-summary.spec.md`
+- **Summary:** Search tasks by keyword to find matching task records more quickly.
+- **Priority:** Should
+- **Related Requirements:** PRD-FR-008, PRD-NFR-001, PRD-NFR-002
+- **Expected Spec File:** `specs/FEAT-003-task-search.spec.md`
 
-### FEAT-004 — Search Filter And Sort
+### FEAT-004 — Task Categories or Tags
 
-- **Summary:** Search tasks by title/description, filter by status/priority/due date presets, and optionally sort by due date or priority.
-- **Priority:** Must
-- **Related Requirements:** PRD-FR-008, PRD-FR-009, PRD-FR-010
-- **Expected Spec File:** `specs/FEAT-004-search-filter-and-sort.spec.md`
-
-### FEAT-005 — Local Persistence
-
-- **Summary:** Persist task data in browser `localStorage` without backend services or external databases.
-- **Priority:** Must
-- **Related Requirements:** PRD-FR-011, PRD-NFR-002, PRD-NFR-004
-- **Expected Spec File:** `specs/FEAT-005-local-persistence.spec.md`
+- **Summary:** Optionally label tasks with categories or tags for additional organization.
+- **Priority:** Could
+- **Related Requirements:** PRD-FR-009, PRD-NFR-001, PRD-NFR-002
+- **Expected Spec File:** `specs/FEAT-004-task-categories-or-tags.spec.md`
 
 ## 12. Constraints
 
-- CON-001 — The application must be frontend-only with no backend or external database.
-- CON-002 — The implementation must use React.js, JavaScript, CSS, React Hooks, and `localStorage`.
-- CON-003 — Task data must remain local to the browser and cannot sync across devices.
-- CON-004 — The company context is a small business, so the solution should remain simple and avoid unnecessary operational complexity.
-- CON-005 — There is no fixed deadline; release occurs when Must-priority requirements pass acceptance testing.
+- CON-001 — The company context is small business.
+- CON-002 — The first release must be a React-based application.
+- CON-003 — The first release must use browser local storage and no backend service.
+- CON-004 — The first release must not include user accounts, collaboration, notifications, or backend sync.
+- CON-005 — There is no fixed deadline; release occurs when Must-priority requirements are accepted.
+- CON-006 — The product must be usable without training for core task flows.
 
 ## 13. Risks
 
 | ID | Risk | Impact | Likelihood | Mitigation |
 |---|---|---|---|---|
-| RISK-001 | Users may expect cloud sync or cross-device access despite the frontend-only constraint | Medium | Medium | Clearly position the app as local-only and keep cloud sync out of scope |
-| RISK-002 | Users may lose data if they clear browser storage | Medium | Medium | Treat local-only retention as a documented constraint and dependency |
-| RISK-003 | Search and filter combinations may create confusing no-results states | Medium | Medium | Provide clear no-results empty states and allow users to clear search/filters |
-| RISK-004 | Responsive layouts may be difficult to use on small screens if forms and lists are crowded | Medium | Medium | Test core flows at common mobile, tablet, and desktop widths |
+| RISK-001 | Browser local storage can be cleared by the user or browser, causing task loss | High | Medium | Communicate local-only persistence and keep backend sync out of first-release scope |
+| RISK-002 | Pain evidence is assumed rather than measured | Medium | Medium | Use the pilot rollout to validate whether users find daily task organization easier |
+| RISK-003 | Search and categories/tags scope may expand beyond simple task management | Medium | Medium | Keep search as Should and categories/tags as Could; prioritize Must requirements first |
+| RISK-004 | Accessibility issues could block keyboard-only use | Medium | Medium | Include accessible labels and keyboard navigation in Must acceptance criteria |
 
 ## 14. Open Questions
 
 | ID | Question | Owner | Status | Decision/Due Date |
 |---|---|---|---|---|
-| OQ-001 | No open product questions identified within the clarification limit. | Product Owner | Closed | 2026-11-26 |
+| OQ-001 | Should search match title only, description only, or both title and description? | Product Manager | Open | TBD |
+| OQ-002 | If categories or tags are implemented, should the product support one category, multiple tags, or both? | Product Manager | Open | TBD |
+| OQ-003 | Which exact desktop and mobile browsers are considered supported for release testing? | Engineering TBD | Open | TBD |
+| OQ-004 | Who are the named pilot participants for rollout validation? | Small-business owner | Open | TBD |
 
 ## 15. Release and Rollout Considerations
 
-- **Target Release:** No fixed deadline; release when Must-priority requirements pass acceptance testing.
-- **Rollout Approach:** Single full release after acceptance testing.
-- **Migration Considerations:** No backend or external database migration is required; existing user data migration is not in scope.
-- **Training/Support Considerations:** Provide lightweight in-app empty states as guidance for users with no tasks or no search/filter results.
+- **Target Release:** No fixed deadline; release when Must-priority requirements are accepted.
+- **Rollout Approach:** Pilot with a small internal group before wider availability.
+- **Migration Considerations:** No migration required because no existing app or backend data source is in scope.
+- **Training/Support Considerations:** Core flows must be usable without training; support needs should be captured during the pilot.
 
 ## 16. Definition of Product Success
 
 The product is successful when:
 
-- Users can manage the full daily task lifecycle: create, view, edit, delete, filter, and update status.
-- Tasks persist in the same browser using `localStorage` until deleted or browser storage is cleared.
-- The dashboard accurately summarizes total tasks and counts by status and priority.
-- Search and filters return correct task results and clear no-results states.
-- The UI is usable on modern desktop and mobile browsers at common widths.
+- Users can complete create, view, edit, delete, filtering, sorting, validation, and delete-warning flows without training.
+- KPI-001 reaches a 100% pass rate before release.
+- Pilot use validates that the app supports lightweight daily task organization for small-business employees.
 - All Must-priority requirements are accepted.
 - Required quality, security, and compliance outcomes are evidenced.
 
@@ -526,5 +454,5 @@ The product is successful when:
 
 | Role | Name | Decision | Date |
 |---|---|---|---|
-| Product Owner | TBD | Pending | TBD |
-| Business Sponsor | TBD | Pending | TBD |
+| Product Owner | Product Manager | Pending | TBD |
+| Business Sponsor | Small-business owner | Pending | TBD |
