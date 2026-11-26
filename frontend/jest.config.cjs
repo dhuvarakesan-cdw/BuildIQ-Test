@@ -1,7 +1,7 @@
 module.exports = {
-  collectCoverageFrom: ['src/domain/**/*.js'],
+  collectCoverageFrom: ['src/domain/**/*.{js,ts}'],
   testEnvironment: 'jsdom',
-  testMatch: ['<rootDir>/src/**/*.test.js'],
+  testMatch: ['<rootDir>/src/**/*.test.{js,ts}'],
   transform: {
     '^.+\\.[jt]sx?$': [
       'babel-jest',
