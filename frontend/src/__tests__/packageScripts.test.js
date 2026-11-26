@@ -18,7 +18,7 @@ describe('frontend package scripts', () => {
         preview: expect.stringContaining('vite preview'),
         lint: expect.stringContaining('eslint'),
         'type-check': expect.stringContaining('tsc --noEmit'),
-        test: expect.stringContaining('jest'),
+        test: expect.stringContaining('vitest'),
       }),
     );
   });
