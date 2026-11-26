@@ -17,6 +17,15 @@ Feature: FEAT-000 Application Foundation
     And the envelope contains tasks and an updatedAt value without external storage
 
   @FEAT-000 @FAC-003
+  Scenario: Versioned task data is read from the browser localStorage envelope
+    Given seed record REC-FEAT-000-LOCALSTORAGE-ENVELOPE
+    And localStorage envelope ENV-FEAT-000-TASKS-V1
+    And task records TASK-FEAT-000-PENDING-001 and TASK-FEAT-000-COMPLETED-002
+    When the application reads browser storage key STORAGE-001
+    Then the stored task data uses schema version 1
+    And the envelope contains tasks and an updatedAt value without external storage
+
+  @FEAT-000 @FAC-004
   Scenario: Task CRUD remains browser-only with no accounts or sync
     Given seed record REC-FEAT-000-BROWSER-ONLY-CONSTRAINTS
     And localStorage envelope ENV-FEAT-000-TASKS-V1
@@ -24,7 +33,7 @@ Feature: FEAT-000 Application Foundation
     Then the application uses browser localStorage for task persistence
     And the application does not require backend task CRUD, accounts, authentication, collaboration, notifications, or cloud sync
 
-  @FEAT-000 @FAC-004
+  @FEAT-000 @FAC-005
   Scenario: Responsive shell stays keyboard accessible
     Given seed record REC-FEAT-000-RESPONSIVE-KEYBOARD-SHELL
     And viewport records VIEWPORT-FEAT-000-MOBILE and VIEWPORT-FEAT-000-DESKTOP
