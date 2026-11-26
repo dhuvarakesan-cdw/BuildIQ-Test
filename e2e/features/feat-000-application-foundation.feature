@@ -1,8 +1,8 @@
 Feature: FEAT-000 Application Foundation
 
-  @FEAT-000 @FAC-001
+  FEAT-000 @FAC-001
   Scenario: Static React application loads on the root route
-    Given seed record REC-FEAT-000-STATIC-APP-LOAD
+    Given seed record REC-FEAT-000-STATIC-APP-LOAD 
     When the user opens route ROUTE-001
     Then the static React application shell is displayed
     And the shell presents the local personal task management experience
