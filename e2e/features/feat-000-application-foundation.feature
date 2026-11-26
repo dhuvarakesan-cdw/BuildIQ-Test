@@ -33,7 +33,7 @@ Feature: FEAT-000 Application Foundation
     Then the application uses browser localStorage for task persistence
     And the application does not require backend task CRUD, accounts, authentication, collaboration, notifications, or cloud sync
 
-  @FEAT-000 @FAC-005
+  @FEAT-000 @FAC-006
   Scenario: Responsive shell stays keyboard accessible
     Given seed record REC-FEAT-000-RESPONSIVE-KEYBOARD-SHELL
     And viewport records VIEWPORT-FEAT-000-MOBILE and VIEWPORT-FEAT-000-DESKTOP
