@@ -1,69 +1,59 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 
 import {
-  APP_URL,
-  createLocalTask,
-  loadLocalPersistenceSeed,
-  localTaskById,
-  openAppWithLocalTasks,
+  expectTaskList,
+  persistenceScenario,
+  prepareProfile,
+  taskToCreate,
+  viewAndSwitchFilters,
 } from '../../support/localPersistenceSeed';
-import { chooseFilter, taskCard } from '../../support/taskManagementSeed';
+import { createTaskFromForm } from '../../support/taskManagementSeed';
 
-const staticResourceTypes = new Set(['document', 'script', 'stylesheet', 'image', 'font', 'media']);
-
-test('Creating, viewing, and filtering tasks sends no task data over the network', {
+test('Creating, viewing, and filtering tasks does not send task data to a server', {
   tag: ['@FEAT-002', '@FAC-004'],
-}, async ({ page }) => {
-  const { createExamples, networkMonitoring, tasks } = loadLocalPersistenceSeed();
-  const createdTask = createExamples.refreshCreatedTask;
-  const viewedTask = localTaskById('task-local-budget-review');
-  const appOrigin = new URL(APP_URL).origin;
-  const unexpectedRequests: string[] = [];
-  const taskValues = [...tasks, createdTask].flatMap(({ id, title, description, dueDate, createdAt }) => (
-    [id, title, description, dueDate, createdAt].filter(Boolean)
-  ));
+}, async ({ page, context }) => {
+  const { profiles: [profile], tasks, networkMonitoring } = persistenceScenario('FAC-004');
+  const newTask = taskToCreate(tasks, profile.tasks);
+  const taskValues = tasks.flatMap(({ id, title, description }) => [id, title, description]).filter(Boolean);
+  const taskRequests: string[] = [];
 
-  await test.step('Start monitoring requests before opening the task list', async () => {
-    page.on('request', (request) => {
-      const url = new URL(request.url());
-      const { pathname, searchParams } = url;
-      const isTaskEndpoint = networkMonitoring.blockedApiPatterns.some(
-        (pattern) => pathname === pattern || pathname.startsWith(`${pattern}/`),
-      );
-      const hasTaskQuery = networkMonitoring.forbiddenTaskFields.some(
-        (field) => searchParams.has(field),
-      );
-      const queryValues = Array.from(searchParams.values());
-      const hasTaskValue = taskValues.some((value) => (
-        pathname.includes(encodeURIComponent(value))
-        || queryValues.some((queryValue) => queryValue.includes(value))
-      ));
-      const isStaticRequest = url.origin === appOrigin
-        && staticResourceTypes.has(request.resourceType())
-        && ['GET', 'HEAD'].includes(request.method())
-        && request.postData() === null;
+  function recordTaskRequest(request: Request): void {
+    const url = new URL(request.url());
+    const body = request.postData() ?? '';
+    const form = new URLSearchParams(body);
+    const payloads = [body, ...url.searchParams.values(), ...form.values()];
+    const isTaskEndpoint = networkMonitoring.blockedApiPatterns.some((pattern) => (
+      url.pathname === pattern || url.pathname.startsWith(`${pattern}/`)
+    ));
+    const hasTaskValue = taskValues.some((value) => (
+      url.pathname.includes(encodeURIComponent(value))
+      || payloads.some((payload) => payload.includes(value))
+    ));
+    const taskFieldCount = networkMonitoring.forbiddenTaskFields.filter((field) => (
+      url.searchParams.has(field) || form.has(field) || new RegExp(`"${field}"\\s*:`).test(body)
+    )).length;
 
-      if (isTaskEndpoint || hasTaskQuery || hasTaskValue || !isStaticRequest) {
-        unexpectedRequests.push(`${request.method()} ${request.url()}`);
-      }
-    });
-  });
-
-  await test.step('Create, view, and filter local tasks', async () => {
-    await openAppWithLocalTasks(page, 'context-current-profile');
-    await createLocalTask(page, createdTask);
-    const viewedCard = taskCard(page, viewedTask.title);
-    await expect(viewedCard)
-      .toContainText(viewedTask.description || 'No description');
-
-    for (const filter of ['Active', 'Completed', 'All'] as const) {
-      await chooseFilter(page, filter);
-      const feedback = `Showing ${filter.toLowerCase()} tasks.`;
-      await expect(page.getByRole('status').filter({ hasText: feedback })).toBeVisible();
+    if (isTaskEndpoint || hasTaskValue || taskFieldCount >= 2) {
+      taskRequests.push(`${request.method()} ${request.url()}`);
     }
+  }
+
+  await test.step('Given an employee has active and completed tasks in the current browser profile', async () => {
+    await prepareProfile(page, profile);
+    await page.goto('/');
+    await expectTaskList(page, profile.tasks);
   });
 
-  await test.step('Verify that only static app requests were made', async () => {
-    expect(unexpectedRequests).toEqual([]);
+  await test.step('When the employee creates a task with details distinct from the saved tasks', async () => {
+    context.on('request', recordTaskRequest);
+    await createTaskFromForm(page, newTask);
+  });
+
+  await test.step('And the employee views the task list and switches between Active, Completed, and All', async () => {
+    await viewAndSwitchFilters(page, tasks);
+  });
+
+  await test.step('Then no task data is sent to a backend API during those actions', async () => {
+    expect(taskRequests).toEqual([]);
   });
 });

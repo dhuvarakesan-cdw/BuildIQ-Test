@@ -1,169 +1,116 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { createTaskFromForm, type SeedTask } from './taskManagementSeed';
+import { chooseFilter, filterButton, taskCard, type SeedTask } from './taskManagementSeed';
 
-type StorageContextSeed = {
-  id: string;
-  name: string;
-  storageType: 'localStorage';
-  storageKey: string;
-  taskIds: string[];
-};
+type Criterion = 'FAC-001' | 'FAC-003' | 'FAC-004' | 'FAC-005';
 
 type LocalPersistenceSeed = {
-  featureId: 'FEAT-002';
-  name: string;
   storageKey: string;
   referenceDate: string;
   tasks: SeedTask[];
-  storageContexts: StorageContextSeed[];
-  createExamples: Record<string, SeedTask>;
-  networkMonitoring: {
-    blockedApiPatterns: string[];
-    forbiddenTaskFields: string[];
-  };
+  storageContexts: { id: string; storageKey: string; taskIds: string[] }[];
+  networkMonitoring: { blockedApiPatterns: string[]; forbiddenTaskFields: string[] };
+  scenarios: Record<Criterion, { taskIds: string[]; storageContextIds: string[] }>;
 };
 
-const supportDir = path.dirname(fileURLToPath(import.meta.url));
-const e2eRoot = path.resolve(supportDir, '..');
-export const APP_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173/';
+const seed = JSON.parse(readFileSync(
+  new URL('../fixtures/feat-002-local-task-persistence.seed.json', import.meta.url),
+  'utf8',
+)) as LocalPersistenceSeed;
 
-export function loadLocalPersistenceSeed(): LocalPersistenceSeed {
-  const seedPath = path.join(
-    e2eRoot,
-    'fixtures',
-    'feat-002-local-task-persistence.seed.json',
-  );
+export function persistenceScenario(criterion: Criterion) {
+  const scenario = seed.scenarios[criterion];
+  const tasks = scenario.taskIds.map((id) => {
+    const task = seed.tasks.find((record) => record.id === id);
+    if (!task) throw new Error(`Missing task ${id} in ${criterion} seed`);
+    return task;
+  });
+  const profiles = scenario.storageContextIds.map((id) => {
+    const profile = seed.storageContexts.find((record) => record.id === id);
+    if (!profile) throw new Error(`Missing browser profile ${id} in ${criterion} seed`);
+    return {
+      storageKey: profile.storageKey,
+      tasks: profile.taskIds.map((taskId) => {
+        const task = tasks.find((record) => record.id === taskId);
+        if (!task) throw new Error(`Profile ${id} uses task ${taskId} not linked to ${criterion}`);
+        return task;
+      }),
+    };
+  });
 
-  return JSON.parse(readFileSync(seedPath, 'utf-8')) as LocalPersistenceSeed;
+  return { profiles, tasks, networkMonitoring: seed.networkMonitoring };
 }
 
-export function localTaskById(taskId: string): SeedTask {
-  const task = loadLocalPersistenceSeed().tasks.find(
-    (candidate) => candidate.id === taskId,
-  );
-
-  if (!task) {
-    throw new Error(`Missing local persistence task fixture ${taskId}`);
-  }
-
-  return task;
+export function taskToCreate(tasks: SeedTask[], savedTasks: SeedTask[]): SeedTask {
+  const additions = tasks.filter((task) => !savedTasks.some((saved) => saved.id === task.id));
+  if (additions.length !== 1) throw new Error('Expected exactly one task to create in the seed');
+  return additions[0];
 }
 
-function localStorageContext(contextId: string): StorageContextSeed {
-  const context = loadLocalPersistenceSeed().storageContexts.find(
-    (candidate) => candidate.id === contextId,
-  );
-
-  if (!context) {
-    throw new Error(`Missing local persistence storage context ${contextId}`);
-  }
-
-  return context;
-}
-
-function localTasksForStorageContext(contextId: string): SeedTask[] {
-  return localStorageContext(contextId).taskIds.map(localTaskById);
-}
-
-export async function addReferenceDate(page: Page): Promise<void> {
-  const { referenceDate } = loadLocalPersistenceSeed();
-
-  await page.addInitScript((dateOnly) => {
-    const fixedNow = new globalThis.Date(`${dateOnly}T12:00:00.000Z`).valueOf();
-    const NativeDate = globalThis.Date;
-
-    class FixedDate extends NativeDate {
-      constructor(...args: ConstructorParameters<DateConstructor>) {
-        if (args.length === 0) {
-          super(fixedNow);
-          return;
-        }
-
-        super(...args);
-      }
-
-      static now() {
-        return fixedNow;
-      }
-    }
-
-    globalThis.Date = FixedDate as DateConstructor;
-  }, referenceDate);
-}
-
-export async function openAppWithLocalTasks(
+export async function prepareProfile(
   page: Page,
-  contextId: string,
-): Promise<SeedTask[]> {
-  const seed = loadLocalPersistenceSeed();
-  const tasks = localTasksForStorageContext(contextId);
-
-  await addReferenceDate(page);
-  await page.goto(APP_URL);
-  await page.evaluate(
-    ({ storageKey, seededTasks }) => {
-      if (seededTasks.length === 0) {
-        globalThis.localStorage.removeItem(storageKey);
-        return;
-      }
-
-      globalThis.localStorage.setItem(storageKey, JSON.stringify(seededTasks));
-    },
-    { storageKey: seed.storageKey, seededTasks: tasks },
-  );
-  await page.reload();
-
-  return tasks;
-}
-
-export async function expectLocalStorageTasks(
-  page: Page,
-  expectedTasks: readonly Pick<SeedTask, 'title'>[],
+  profile: { storageKey: string; tasks: SeedTask[] },
 ): Promise<void> {
-  const { storageKey } = loadLocalPersistenceSeed();
-  const storedTitles = await page.evaluate((key) => {
-    const stored = globalThis.localStorage.getItem(key);
-    const parsed = stored === null ? [] : JSON.parse(stored);
+  await page.clock.setFixedTime(new Date(`${seed.referenceDate}T12:00:00.000Z`));
+  if (profile.tasks.length === 0) return;
 
-    if (!Array.isArray(parsed)) {
-      return [];
+  await page.addInitScript(({ storageKey, tasks }) => {
+    if (window.top !== window) return;
+    const marker = `e2e:initial-seed:${storageKey}`;
+    if (sessionStorage.getItem(marker) === null) {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+      sessionStorage.setItem(marker, 'true');
     }
-
-    return parsed
-      .filter((task): task is { title: string } => (
-        typeof task === 'object'
-        && task !== null
-        && typeof task.title === 'string'
-      ))
-      .map((task) => task.title);
-  }, storageKey);
-
-  expect(storedTitles.sort()).toEqual(
-    expectedTasks.map((task) => task.title).sort(),
-  );
+  }, profile);
 }
 
-export async function expectTaskUnavailable(
-  page: Page,
-  title: string,
-): Promise<void> {
-  await expect(
-    page.getByRole('heading', { name: title, exact: true }),
-  ).toHaveCount(0);
+export async function expectTaskList(page: Page, tasks: SeedTask[]): Promise<void> {
+  const list = page.getByRole('list', { name: 'Saved tasks', exact: true });
+  await expect(list.getByRole('listitem')).toHaveCount(tasks.length);
+  for (const task of tasks) {
+    await expect(taskCard(page, task.title)).toBeVisible();
+  }
+}
+
+export async function viewAndSwitchFilters(page: Page, tasks: SeedTask[]): Promise<void> {
+  await expectTaskList(page, tasks);
+  for (const filter of ['Active', 'Completed', 'All'] as const) {
+    await chooseFilter(page, filter);
+    await expect(filterButton(page, filter)).toHaveAttribute('aria-pressed', 'true');
+    await expectTaskList(page, tasks.filter((task) => (
+      filter === 'All' || task.completed === (filter === 'Completed')
+    )));
+  }
 }
 
 export async function readLocalTaskStorage(page: Page): Promise<string | null> {
-  const { storageKey } = loadLocalPersistenceSeed();
-  return page.evaluate((key) => globalThis.localStorage.getItem(key), storageKey);
+  return page.evaluate((key) => localStorage.getItem(key), seed.storageKey);
 }
 
-export async function createLocalTask(
-  page: Page,
-  task: Omit<SeedTask, 'id' | 'createdAt'>,
-): Promise<void> {
-  await createTaskFromForm(page, task);
+type ObservedStorage = Window & { e2eStorageWrites: string[] };
+
+export async function monitorStorageOnNextLoad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const writes: string[] = [];
+    Object.defineProperty(window, 'e2eStorageWrites', { value: writes });
+    const { setItem, removeItem, clear } = Storage.prototype;
+
+    Storage.prototype.setItem = function (key, value) {
+      writes.push(`setItem(${key})`);
+      return setItem.call(this, key, value);
+    };
+    Storage.prototype.removeItem = function (key) {
+      writes.push(`removeItem(${key})`);
+      return removeItem.call(this, key);
+    };
+    Storage.prototype.clear = function () {
+      writes.push('clear()');
+      return clear.call(this);
+    };
+  });
+}
+
+export async function observedStorageWrites(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as ObservedStorage).e2eStorageWrites);
 }

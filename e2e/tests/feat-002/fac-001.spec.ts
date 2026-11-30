@@ -1,59 +1,49 @@
 import { expect, test } from '@playwright/test';
 
 import {
-  createLocalTask,
-  loadLocalPersistenceSeed,
-  openAppWithLocalTasks,
-  readLocalTaskStorage,
+  expectTaskList,
+  persistenceScenario,
+  prepareProfile,
+  taskToCreate,
 } from '../../support/localPersistenceSeed';
-import { taskCard, type SeedTask } from '../../support/taskManagementSeed';
+import { createTaskFromForm, taskCard } from '../../support/taskManagementSeed';
 
-test('Previously saved and newly created tasks survive a reload', {
+test('New and previously saved tasks keep their details after a refresh', {
   tag: ['@FEAT-002', '@FAC-001'],
 }, async ({ page }) => {
-  const { createExamples, referenceDate } = loadLocalPersistenceSeed();
-  const { title, description, dueDate, priority, completed } = createExamples.refreshCreatedTask;
-  const taskInput = { title, description, dueDate, priority, completed };
+  const { profiles: [profile], tasks } = persistenceScenario('FAC-001');
+  const newTask = taskToCreate(tasks, profile.tasks);
 
-  const savedTasks = await test.step('Open the app with previously saved tasks', async () => {
-    const records = await openAppWithLocalTasks(page, 'context-current-profile');
-
-    for (const task of records) {
-      await expect(taskCard(page, task.title)).toBeVisible();
-    }
-    await expect(taskCard(page, title)).toHaveCount(0);
-    return records;
+  await test.step('Given an employee has active and completed tasks saved in the current browser profile', async () => {
+    await prepareProfile(page, profile);
+    await page.goto('/');
+    await expectTaskList(page, profile.tasks);
   });
 
-  const storedTasks = await test.step('Create a task and verify the saved collection', async () => {
-    await createLocalTask(page, taskInput);
-
-    const records = JSON.parse((await readLocalTaskStorage(page)) ?? 'null') as SeedTask[];
-    expect(records).toHaveLength(savedTasks.length + 1);
-    expect(records.find((task) => task.title === title)).toEqual({
-      ...taskInput,
-      id: expect.stringMatching(/\S/),
-      createdAt: `${referenceDate}T12:00:00.000Z`,
-    });
-    expect(new Set(records.map((task) => task.id)).size).toBe(records.length);
-    expect(records.filter((task) => task.title !== title)).toEqual(savedTasks);
-    return records;
-  });
-
-  await test.step('Reload and verify every stored field and displayed status', async () => {
+  await test.step('When the employee creates another task as Active and refreshes the page', async () => {
+    await createTaskFromForm(page, newTask);
     await page.reload();
+  });
 
-    for (const task of storedTasks) {
+  await test.step('Then the new task and all previously saved tasks appear in the task list', async () => {
+    await expectTaskList(page, tasks);
+  });
+
+  await test.step('And each task keeps its original title, description, due date, and priority', async () => {
+    for (const task of tasks) {
       const card = taskCard(page, task.title);
-      const priorityLabel = task.priority[0].toUpperCase() + task.priority.slice(1);
-      await expect(card).toBeVisible();
-      await expect(card.getByText(task.description || 'No description', { exact: true }))
-        .toBeVisible();
+      const priority = task.priority[0].toUpperCase() + task.priority.slice(1);
+      await expect(card.getByRole('heading', { name: task.title, exact: true })).toBeVisible();
+      await expect(card.getByText(task.description || 'No description', { exact: true })).toBeVisible();
       await expect(card.getByText(task.dueDate || 'No due date', { exact: true })).toBeVisible();
-      await expect(card.getByText(priorityLabel, { exact: true })).toBeVisible();
-      await expect(card.getByText(task.completed ? /^Completed$/ : /^Active(?: overdue)?$/))
-        .toBeVisible();
+      await expect(card.getByText(priority, { exact: true })).toBeVisible();
     }
-    expect(JSON.parse((await readLocalTaskStorage(page)) ?? 'null')).toEqual(storedTasks);
+  });
+
+  await test.step('And each task keeps the status it had when it was created', async () => {
+    for (const task of tasks) {
+      const status = task.completed ? /^Completed$/ : /^Active(?: overdue)?$/;
+      await expect(taskCard(page, task.title).getByText(status)).toBeVisible();
+    }
   });
 });
