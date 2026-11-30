@@ -56,13 +56,15 @@ const mockFetch = (): {
 
 describe('localTaskStorage', () => {
   beforeEach(() => {
-    localStorage.clear();
+    localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
   });
 
   /**
    * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
    * AC-008: verifies the adapter writes and reads typed task arrays under the
    * stable localStorage key while storing only supported task fields locally.
+   * run_id: 8f2d1f68611a412ebf892b758b3f4127; task_id: TASK-002;
+   * AC-003: verifies the existing key and full-record round trip.
    */
   it('reads and writes task arrays under the stable localStorage key', () => {
     const task = createTaskFixture() as Task & { remoteId: string };
@@ -71,7 +73,8 @@ describe('localTaskStorage', () => {
 
     expect(writeTasks([task])).toBe(true);
 
-    const storedTasks = localStorage.getItem(LOCAL_TASK_STORAGE_KEY);
+    expect(LOCAL_TASK_STORAGE_KEY).toBe('ptma.tasks.v1');
+    const storedTasks = localStorage.getItem('ptma.tasks.v1');
 
     expect(storedTasks).not.toBeNull();
     expect(JSON.parse(storedTasks ?? '[]')).toEqual([
