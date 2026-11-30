@@ -1,48 +1,38 @@
 import { expect, test } from '@playwright/test';
-import { Page } from '@playwright/test';
 
-import {
-  expectLocalStorageTasks,
-  expectTaskUnavailable,
-  localTaskById,
-  openAppWithLocalTasks,
-} from '../../support/localPersistenceSeed';
-import { expectTaskDetails } from '../../support/taskManagementSeed';
+import { expectVisibleTasks, localPersistenceScenario, prepareStorageProfile } from '../../support/localPersistenceSeed';
+import { taskCard } from '../../support/taskManagementSeed';
 
-test('Tasks do not appear in a different browser profile', { tag: ['@FEAT-002', '@FAC-003'] }, async ({ page }) => {
-  const originalTasks = [
-    localTaskById('task-local-budget-review'),
-    localTaskById('task-local-library-return'),
-  ];
-  const differentProfileTask = localTaskById('task-isolated-profile-welcome');
-  let differentPage: Page;
+test('Tasks do not appear in a different browser profile', {
+  tag: ['@FEAT-002', '@FAC-003'],
+}, async ({ page, browser, baseURL }) => {
+  const { profiles: [firstProfile, secondProfile] } = localPersistenceScenario('FAC-003');
+  const secondContext = await browser.newContext({ baseURL });
 
-  await test.step('Given the local task persistence seed data is saved in the original browser profile', async () => {
-    await openAppWithLocalTasks(page, 'context-original-profile');
+  try {
+    const secondPage = await secondContext.newPage();
+    await test.step('Given the employee has saved different tasks in two separate browser profiles', async () => {
+      await prepareStorageProfile(page, firstProfile);
+      await page.goto('/');
+      await expectVisibleTasks(page, firstProfile.tasks);
+      await prepareStorageProfile(secondPage, secondProfile);
+    });
 
-    for (const task of originalTasks) {
-      await expectTaskDetails(page, task);
-    }
-  });
+    await test.step('When the employee opens the task list in the second browser profile', async () => {
+      await secondPage.goto('/');
+      await expect(secondPage.getByRole('heading', { name: 'Saved tasks', exact: true })).toBeVisible();
+    });
 
-  await test.step('When a visitor opens the application in a different browser profile', async () => {
-    const browser = page.context().browser();
+    await test.step('Then tasks saved in the first browser profile are not available there', async () => {
+      for (const { title } of firstProfile.tasks) {
+        await expect(taskCard(secondPage, title)).toHaveCount(0);
+      }
+    });
 
-    expect(browser).not.toBeNull();
-    const differentContext = await browser!.newContext();
-    differentPage = await differentContext.newPage();
-
-    await openAppWithLocalTasks(differentPage, 'context-different-profile');
-  });
-
-  await test.step('Then the original profile tasks are not available in that profile', async () => {
-    for (const task of originalTasks) {
-      await expectTaskUnavailable(differentPage, task.title);
-    }
-  });
-
-  await test.step('And the different profile starts with its own separate local task list', async () => {
-    await expectTaskDetails(differentPage, differentProfileTask);
-    await expectLocalStorageTasks(differentPage, [differentProfileTask]);
-  });
+    await test.step('And the second browser profile shows only its own tasks', async () => {
+      await expectVisibleTasks(secondPage, secondProfile.tasks);
+    });
+  } finally {
+    await secondContext.close();
+  }
 });
