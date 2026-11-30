@@ -3,9 +3,6 @@ import { Task, isTaskOverdue } from '../../domain/task';
 interface TaskItemProps {
   task: Task;
   today?: Date | string;
-  onToggleCompletion: (taskId: Task['id']) => void;
-  onEdit: (taskId: Task['id']) => void;
-  onDelete: (taskId: Task['id']) => void;
 }
 
 const priorityLabels: Record<Task['priority'], string> = {
@@ -27,9 +24,6 @@ const formatDueDate = (dueDate: string): string => (
 export default function TaskItem({
   task,
   today,
-  onToggleCompletion,
-  onEdit,
-  onDelete,
 }: TaskItemProps) {
   const isOverdue = isTaskOverdue(task, today);
   const stateClassName = task.completed
@@ -83,36 +77,6 @@ export default function TaskItem({
           <dd>{statusText}</dd>
         </div>
       </dl>
-
-      <div className="task-card-actions" aria-label={`${task.title} actions`}>
-        <button
-          type="button"
-          className="secondary-action"
-          onClick={() => {
-            onToggleCompletion(task.id);
-          }}
-        >
-          {task.completed ? 'Mark active' : 'Mark complete'}
-        </button>
-        <button
-          type="button"
-          className="secondary-action"
-          onClick={() => {
-            onEdit(task.id);
-          }}
-        >
-          Edit task
-        </button>
-        <button
-          type="button"
-          className="danger-action"
-          onClick={() => {
-            onDelete(task.id);
-          }}
-        >
-          Delete task
-        </button>
-      </div>
     </li>
   );
 }

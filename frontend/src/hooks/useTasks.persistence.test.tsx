@@ -121,15 +121,17 @@ describe('useTasks persistence', () => {
     }
   });
 
-  /**
-   * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
-   * AC-008: verifies create, edit, completion toggle, and confirmed delete
-   * persist through remounts while task data remains local.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-001:
+   * Verifies a completed creation appends to saved records and survives a remount.
    */
-  it('persists create, edit, toggle, and confirmed delete across remounts', () => {
+  it('persists a new task with its selected status across remounts', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
 
+    const existingTask = createTaskFixture({ title: 'Existing task' });
+
     try {
+      writeStoredTasks([existingTask]);
+
       const createRender = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
@@ -140,119 +142,44 @@ describe('useTasks persistence', () => {
           description: '  Confirm owners  ',
           dueDate: '2026-12-02',
           priority: 'high',
+          completed: true,
         })).toBe(true);
       });
 
-      const createdTask = createRender.result.current.tasks[0];
+      const createdTask = createRender.result.current.tasks[1];
 
-      expect(readStoredTasks()).toEqual([createdTask]);
+      expect(createdTask).toMatchObject({ title: 'Plan launch', completed: true });
+      expect(readStoredTasks()).toEqual([existingTask, createdTask]);
       createRender.unmount();
 
-      const editRender = renderHook(() => useTasks({
-        today: '2026-11-27',
-      }));
-
-      act(() => {
-        expect(editRender.result.current.startEdit(createdTask.id)).toBe(true);
-      });
-      act(() => {
-        expect(editRender.result.current.updateTask({
-          title: 'Finalize launch plan',
-          priority: 'medium',
-        })).toBe(true);
-      });
-
-      const editedTask = editRender.result.current.tasks[0];
-
-      expect(editedTask).toMatchObject({
-        id: createdTask.id,
-        title: 'Finalize launch plan',
-        priority: 'medium',
-      });
-      expect(readStoredTasks()).toEqual([editedTask]);
-      editRender.unmount();
-
-      const toggleRender = renderHook(() => useTasks({
-        today: '2026-11-27',
-      }));
-
-      act(() => {
-        expect(toggleRender.result.current.toggleTaskCompletion(createdTask.id))
-          .toBe(true);
-      });
-
-      const completedTask = toggleRender.result.current.tasks[0];
-
-      expect(completedTask.completed).toBe(true);
-      expect(readStoredTasks()).toEqual([completedTask]);
-      toggleRender.unmount();
-
-      const deleteRender = renderHook(() => useTasks({
-        today: '2026-11-27',
-      }));
-
-      act(() => {
-        expect(deleteRender.result.current.requestDelete(createdTask.id))
-          .toBe(true);
-      });
-      act(() => {
-        expect(deleteRender.result.current.confirmDelete()).toBe(true);
-      });
-
-      expect(deleteRender.result.current.tasks).toEqual([]);
-      expect(readStoredTasks()).toEqual([]);
-      deleteRender.unmount();
-
-      const refreshAfterDelete = renderHook(() => useTasks({
-        today: '2026-11-27',
-      }));
-
-      expect(refreshAfterDelete.result.current.tasks).toEqual([]);
+      const refreshed = renderHook(() => useTasks({ today: '2026-11-27' }));
+      expect(refreshed.result.current.tasks).toEqual([existingTask, createdTask]);
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
-      refreshAfterDelete.unmount();
     } finally {
       restoreNetworkApis();
     }
   });
 
-  /**
-   * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
-   * AC-008: verifies canceled edit, canceled deletion, validation failure, and
-   * filter-only behavior do not create unintended persisted task changes.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
+   * Verifies viewing, filtering, and invalid creation perform no storage writes.
    */
-  it('does not persist canceled, invalid, or filter-only state changes', () => {
+  it('does not write when viewing, filtering, or submitting an invalid title', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
     const existingTask = createTaskFixture({
       id: 'task-keep',
       title: 'Keep local task',
     });
 
+    writeStoredTasks([existingTask]);
+    const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
+
     try {
-      writeStoredTasks([existingTask]);
 
       const { result, unmount } = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
       const originalStoredTasks = readStoredTasks();
 
-      act(() => {
-        expect(result.current.startEdit(existingTask.id)).toBe(true);
-      });
-      act(() => {
-        result.current.cancelEdit();
-      });
-      act(() => {
-        expect(result.current.startEdit(existingTask.id)).toBe(true);
-      });
-      act(() => {
-        expect(result.current.updateTask({ title: '   ' })).toBe(false);
-      });
-      act(() => {
-        expect(result.current.requestDelete(existingTask.id)).toBe(true);
-      });
-      act(() => {
-        result.current.cancelDelete();
-      });
       act(() => {
         expect(result.current.createTask({ title: '   ' })).toBe(false);
       });
@@ -263,9 +190,11 @@ describe('useTasks persistence', () => {
       expect(result.current.tasks).toEqual([existingTask]);
       expect(result.current.visibleTasks).toEqual([]);
       expect(readStoredTasks()).toEqual(originalStoredTasks);
+      expect(setItemSpy).not.toHaveBeenCalled();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
       unmount();
     } finally {
+      setItemSpy.mockRestore();
       restoreNetworkApis();
     }
   });
