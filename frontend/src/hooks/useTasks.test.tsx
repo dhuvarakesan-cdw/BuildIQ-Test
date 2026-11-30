@@ -15,10 +15,10 @@ const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
 });
 
 describe('useTasks task commands', () => {
-  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-001:
-   * Verifies append-only creation and filter counts for active and completed records.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
+   * Verifies append-only creation respects the selected filter and updates counts.
    */
-  it('manages task state through successful commands', () => {
+  it('appends tasks in both statuses without resetting the selected filter', () => {
     const firstTask = createTaskFixture({
       id: 'task-1',
       title: 'Plan launch',
@@ -75,7 +75,30 @@ describe('useTasks task commands', () => {
       overdueActive: 1,
     });
 
-    expect(result.current.tasks.slice(0, 2)).toEqual([firstTask, completedTask]);
+    act(() => {
+      expect(result.current.createTask({ title: 'Send invites', completed: true }))
+        .toBe(true);
+    });
+
+    const createdCompletedTask = result.current.tasks[3];
+    expect(createdCompletedTask).toMatchObject({ title: 'Send invites', completed: true });
+    expect(result.current.tasks).toEqual([
+      firstTask, completedTask, createdTask, createdCompletedTask,
+    ]);
+    expect(result.current.filter).toBe('active');
+    expect(result.current.visibleTasks).toEqual([firstTask, createdTask]);
+    expect(result.current.counts).toEqual({
+      all: 4,
+      active: 2,
+      completed: 2,
+      overdueActive: 1,
+    });
+
+    act(() => {
+      result.current.setFilter('completed');
+    });
+
+    expect(result.current.visibleTasks).toEqual([completedTask, createdCompletedTask]);
   });
 
   /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:

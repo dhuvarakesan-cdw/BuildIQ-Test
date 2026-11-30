@@ -74,10 +74,10 @@ describe('App foundation shell', () => {
     )).toBeInTheDocument();
   });
 
-  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-001:
-   * Verifies both initial statuses and all five labeled fields in the create workflow.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
+   * Verifies both initial statuses are saved, displayed read-only, and filterable.
    */
-  it('creates tasks with the selected initial status and submitted metadata', () => {
+  it('creates both initial statuses, displays them read-only, and filters them', () => {
     render(<App />);
 
     fireEvent.change(screen.getByLabelText('Title'), {
@@ -109,12 +109,32 @@ describe('App foundation shell', () => {
     fireEvent.click(screen.getByLabelText('Completed'));
     fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
 
-    expect(within(taskList).getByRole('heading', { name: 'Plan launch' })).toBeInTheDocument();
-    expect(within(taskList).getByRole('heading', { name: 'Finalize launch plan' }))
+    const [activeItem, completedItem] = within(taskList).getAllByRole('listitem');
+    expect(within(activeItem).getByRole('heading', { name: 'Plan launch' }))
       .toBeInTheDocument();
-    expect(within(taskList).getByText('Completed', { exact: true })).toBeInTheDocument();
-    expect(within(taskList).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument();
+    expect(within(activeItem).getByText('Active', { exact: true })).toBeInTheDocument();
+    expect(within(completedItem).getByRole('heading', { name: 'Finalize launch plan' }))
+      .toBeInTheDocument();
+    expect(within(completedItem).getByText('Completed', { exact: true }))
+      .toBeInTheDocument();
+
+    for (const role of ['button', 'link', 'checkbox', 'switch', 'combobox', 'textbox']) {
+      expect(within(taskList).queryByRole(role)).not.toBeInTheDocument();
+    }
+
+    const filters = within(screen.getByRole('group', { name: 'Filter saved tasks' }));
+    const visibleTaskTitles = () => within(taskList).getAllByRole('heading')
+      .map((heading) => heading.textContent);
+    fireEvent.click(filters.getByRole('button', { name: 'Active 1' }));
+    expect(visibleTaskTitles()).toEqual(['Plan launch']);
+    expect(screen.getByText('Showing 1 active of 2 total tasks.')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: 'Completed 1' }));
+    expect(visibleTaskTitles()).toEqual(['Finalize launch plan']);
+    expect(screen.getByText('Showing 1 completed of 2 total tasks.')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: 'All 2' }));
+    expect(visibleTaskTitles()).toEqual(['Plan launch', 'Finalize launch plan']);
   });
 
   /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
