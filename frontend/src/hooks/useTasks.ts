@@ -79,9 +79,8 @@ export const useTasks = (options: UseTasksOptions = {}): UseTasksResult => {
     ];
     tasksRef.current = nextTasks;
     setTasks(nextTasks);
-    setPersistenceError(
-      writeTasks(nextTasks) ? null : TASK_PERSISTENCE_ERROR_MESSAGE,
-    );
+    const didPersist = writeTasks(nextTasks);
+    setPersistenceError(didPersist ? null : TASK_PERSISTENCE_ERROR_MESSAGE);
     setValidationErrors({});
 
     return true;
