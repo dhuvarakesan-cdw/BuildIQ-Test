@@ -26,8 +26,6 @@ export interface TaskInput {
   completed?: boolean;
 }
 
-export type TaskUpdate = Partial<TaskInput>;
-
 export interface NormalizedTaskInput {
   title: string;
   description: string;
@@ -102,46 +100,6 @@ export const createTask = (
   };
 };
 
-export const mergeTaskUpdate = (task: Task, update: TaskUpdate): Task => {
-  const nextTitle = update.title === undefined
-    ? task.title
-    : toTrimmedString(update.title);
-  const nextDescription = update.description === undefined
-    ? task.description
-    : toTrimmedString(update.description);
-  const nextDueDate = update.dueDate === undefined
-    ? task.dueDate
-    : toTrimmedString(update.dueDate);
-  const nextPriority = update.priority === undefined
-    ? task.priority
-    : update.priority;
-  const nextCompleted = update.completed ?? task.completed;
-
-  return {
-    ...task,
-    title: nextTitle,
-    description: nextDescription,
-    dueDate: nextDueDate,
-    priority: nextPriority,
-    completed: nextCompleted,
-  };
-};
-
-export const validateTaskUpdate = (
-  task: Task,
-  update: TaskUpdate,
-): TaskValidationResult => {
-  const mergedTask = mergeTaskUpdate(task, update);
-
-  return validateTaskInput({
-    title: mergedTask.title,
-    description: mergedTask.description,
-    dueDate: mergedTask.dueDate,
-    priority: mergedTask.priority,
-    completed: mergedTask.completed,
-  });
-};
-
 export const filterTasks = (tasks: readonly Task[], filter: TaskFilter): Task[] => {
   if (filter === 'active') {
     return tasks.filter((task) => !task.completed);
@@ -153,11 +111,6 @@ export const filterTasks = (tasks: readonly Task[], filter: TaskFilter): Task[] 
 
   return [...tasks];
 };
-
-export const toggleTaskCompletion = (task: Task): Task => ({
-  ...task,
-  completed: !task.completed,
-});
 
 const toDateOnlyTime = (value: string): number | null => {
   const dateOnly = value.trim();
