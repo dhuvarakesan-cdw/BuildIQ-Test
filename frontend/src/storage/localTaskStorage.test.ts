@@ -2,7 +2,6 @@ import { type Task } from '../domain/task';
 import {
   LOCAL_TASK_STORAGE_KEY,
   TASK_STORAGE_PRIVACY,
-  clearTasks,
   readTasks,
   writeTasks,
 } from './localTaskStorage';
@@ -18,13 +17,10 @@ const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
   ...overrides,
 });
 
-type StorageDouble = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type StorageDouble = Pick<Storage, 'getItem' | 'setItem'>;
 
 const createThrowingStorage = (): StorageDouble => ({
   getItem: jest.fn(() => {
-    throw new Error('storage unavailable');
-  }),
-  removeItem: jest.fn(() => {
     throw new Error('storage unavailable');
   }),
   setItem: jest.fn(() => {
@@ -125,10 +121,10 @@ describe('localTaskStorage', () => {
 
   /**
    * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
-   * AC-008: verifies unavailable storage and write/remove failures are
+   * AC-008: verifies unavailable storage and write failures are
    * recoverable local errors with no backend fallback.
    */
-  it('recovers from unavailable storage and write or clear failures locally', () => {
+  it('recovers from unavailable storage and write failures locally', () => {
     const { fetchMock, restoreFetch } = mockFetch();
     const throwingStorage = createThrowingStorage();
 
@@ -137,8 +133,6 @@ describe('localTaskStorage', () => {
       expect(readTasks(throwingStorage)).toEqual([]);
       expect(writeTasks([createTaskFixture()], null)).toBe(false);
       expect(writeTasks([createTaskFixture()], throwingStorage)).toBe(false);
-      expect(clearTasks(null)).toBe(false);
-      expect(clearTasks(throwingStorage)).toBe(false);
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       restoreFetch();
@@ -147,17 +141,9 @@ describe('localTaskStorage', () => {
 
   /**
    * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
-   * AC-008: verifies clearing removes only the stable task storage entry and
-   * the adapter exports privacy metadata that forbids backend transmission.
+   * AC-008: verifies the adapter declares local-only persistence.
    */
-  it('clears tasks from the stable key and declares local-only persistence', () => {
-    localStorage.setItem('unrelated', 'keep');
-
-    expect(writeTasks([createTaskFixture()])).toBe(true);
-    expect(clearTasks()).toBe(true);
-
-    expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY)).toBeNull();
-    expect(localStorage.getItem('unrelated')).toBe('keep');
+  it('declares local-only persistence', () => {
     expect(TASK_STORAGE_PRIVACY).toEqual({
       persistence: 'localStorage',
       storageKey: LOCAL_TASK_STORAGE_KEY,

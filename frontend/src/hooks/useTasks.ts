@@ -73,15 +73,12 @@ export const useTasks = (options: UseTasksOptions = {}): UseTasksResult => {
       return false;
     }
 
-    const nextTasks = [
-      ...tasksRef.current,
-      createDomainTask(validationResult.value),
-    ];
+    const createdTask = createDomainTask(validationResult.value);
+    const nextTasks = [...tasksRef.current, createdTask];
     tasksRef.current = nextTasks;
     setTasks(nextTasks);
-    setPersistenceError(
-      writeTasks(nextTasks) ? null : TASK_PERSISTENCE_ERROR_MESSAGE,
-    );
+    const saved = writeTasks(nextTasks);
+    setPersistenceError(saved ? null : TASK_PERSISTENCE_ERROR_MESSAGE);
     setValidationErrors({});
 
     return true;
