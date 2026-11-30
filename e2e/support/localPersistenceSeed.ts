@@ -1,16 +1,9 @@
-import { expect, Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  SeedTask,
-  createTaskFromForm,
-  editTask,
-  expectTaskDetails,
-  fillTaskForm,
-  taskCard,
-} from './taskManagementSeed';
+import { createTaskFromForm, type SeedTask } from './taskManagementSeed';
 
 type StorageContextSeed = {
   id: string;
@@ -18,12 +11,6 @@ type StorageContextSeed = {
   storageType: 'localStorage';
   storageKey: string;
   taskIds: string[];
-};
-
-type ScenarioSeed = {
-  name: string;
-  taskIds: string[];
-  storageContextIds: string[];
 };
 
 type LocalPersistenceSeed = {
@@ -34,13 +21,10 @@ type LocalPersistenceSeed = {
   tasks: SeedTask[];
   storageContexts: StorageContextSeed[];
   createExamples: Record<string, SeedTask>;
-  editExamples: Record<string, SeedTask>;
   networkMonitoring: {
     blockedApiPatterns: string[];
-    observedFlows: string[];
     forbiddenTaskFields: string[];
   };
-  scenarios: Record<string, ScenarioSeed>;
 };
 
 const supportDir = path.dirname(fileURLToPath(import.meta.url));
@@ -57,16 +41,6 @@ export function loadLocalPersistenceSeed(): LocalPersistenceSeed {
   return JSON.parse(readFileSync(seedPath, 'utf-8')) as LocalPersistenceSeed;
 }
 
-export function localPersistenceScenario(facId: string): ScenarioSeed {
-  const scenario = loadLocalPersistenceSeed().scenarios[facId];
-
-  if (!scenario) {
-    throw new Error(`Missing local persistence seed scenario for ${facId}`);
-  }
-
-  return scenario;
-}
-
 export function localTaskById(taskId: string): SeedTask {
   const task = loadLocalPersistenceSeed().tasks.find(
     (candidate) => candidate.id === taskId,
@@ -79,11 +53,7 @@ export function localTaskById(taskId: string): SeedTask {
   return task;
 }
 
-export function localScenarioTasks(facId: string): SeedTask[] {
-  return localPersistenceScenario(facId).taskIds.map(localTaskById);
-}
-
-export function localStorageContext(contextId: string): StorageContextSeed {
+function localStorageContext(contextId: string): StorageContextSeed {
   const context = loadLocalPersistenceSeed().storageContexts.find(
     (candidate) => candidate.id === contextId,
   );
@@ -95,7 +65,7 @@ export function localStorageContext(contextId: string): StorageContextSeed {
   return context;
 }
 
-export function localTasksForStorageContext(contextId: string): SeedTask[] {
+function localTasksForStorageContext(contextId: string): SeedTask[] {
   return localStorageContext(contextId).taskIds.map(localTaskById);
 }
 
@@ -186,34 +156,14 @@ export async function expectTaskUnavailable(
   ).toHaveCount(0);
 }
 
-export async function deleteTaskWithConfirmation(
-  page: Page,
-  title: string,
-): Promise<void> {
-  const card = taskCard(page, title);
-
-  await card.getByRole('button', { name: 'Delete task' }).click();
-  await expect(
-    page.getByRole('dialog', { name: `Delete "${title}"?` }),
-  ).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete task' }).click();
-  await expectTaskUnavailable(page, title);
-}
-
-export async function updateTaskFromForm(
-  page: Page,
-  originalTitle: string,
-  update: SeedTask,
-): Promise<void> {
-  await editTask(page, originalTitle);
-  await fillTaskForm(page, update);
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expectTaskDetails(page, update);
+export async function readLocalTaskStorage(page: Page): Promise<string | null> {
+  const { storageKey } = loadLocalPersistenceSeed();
+  return page.evaluate((key) => globalThis.localStorage.getItem(key), storageKey);
 }
 
 export async function createLocalTask(
   page: Page,
-  task: SeedTask,
+  task: Omit<SeedTask, 'id' | 'createdAt'>,
 ): Promise<void> {
   await createTaskFromForm(page, task);
 }
