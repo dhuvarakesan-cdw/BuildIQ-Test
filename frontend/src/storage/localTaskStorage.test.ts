@@ -56,36 +56,30 @@ const mockFetch = (): {
 
 describe('localTaskStorage', () => {
   beforeEach(() => {
-    localStorage.clear();
+    localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
   });
 
   /**
-   * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
-   * AC-008: verifies the adapter writes and reads typed task arrays under the
-   * stable localStorage key while storing only supported task fields locally.
+   * run_id: 7ab53558bb4945d3a58855396447922d; task_id: TASK-002;
+   * AC-003: verifies all supported fields and statuses round-trip under the stable key.
    */
   it('reads and writes task arrays under the stable localStorage key', () => {
-    const task = createTaskFixture() as Task & { remoteId: string };
+    const activeTask = createTaskFixture();
+    const completedTask = createTaskFixture({
+      id: 'task-2',
+      title: 'Book venue',
+      completed: true,
+    });
+    const expectedTasks = [activeTask, completedTask];
+    const taskWithExtraField = { ...activeTask, remoteId: 'server-should-not-be-saved' };
 
-    task.remoteId = 'server-should-not-be-saved';
+    expect(LOCAL_TASK_STORAGE_KEY).toBe('ptma.tasks.v1');
+    expect(writeTasks([taskWithExtraField, completedTask])).toBe(true);
 
-    expect(writeTasks([task])).toBe(true);
+    const storedTasks = localStorage.getItem('ptma.tasks.v1');
 
-    const storedTasks = localStorage.getItem(LOCAL_TASK_STORAGE_KEY);
-
-    expect(storedTasks).not.toBeNull();
-    expect(JSON.parse(storedTasks ?? '[]')).toEqual([
-      {
-        id: 'task-1',
-        title: 'Plan launch',
-        description: 'Confirm owners',
-        dueDate: '2026-12-02',
-        priority: 'medium',
-        completed: false,
-        createdAt: '2026-11-27T00:00:00.000Z',
-      },
-    ]);
-    expect(readTasks()).toEqual([createTaskFixture()]);
+    expect(JSON.parse(storedTasks ?? 'null')).toStrictEqual(expectedTasks);
+    expect(readTasks()).toStrictEqual(expectedTasks);
   });
 
   /**
