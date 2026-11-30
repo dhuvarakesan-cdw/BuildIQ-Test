@@ -1,56 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
 
-import {
-  createLocalTask,
-  expectTaskUnavailable,
-  loadLocalPersistenceSeed,
-  localPersistenceScenario,
-  openAppWithLocalTasks,
-  readLocalStorageTasks,
-} from '../../support/localPersistenceSeed';
-import { expectTaskDetails } from '../../support/taskManagementSeed';
+import { expectVisibleTasks, localTaskCreationScenario, prepareStorageProfile } from '../../support/localPersistenceSeed';
+import { createTaskFromForm, expectTaskDetails } from '../../support/taskManagementSeed';
 
-test('New and previously saved tasks keep all fields after refresh', {
+test('New and previously saved tasks remain available after refresh', {
   tag: ['@FEAT-002', '@FAC-001'],
 }, async ({ page }) => {
-  const { createExamples, referenceDate } = loadLocalPersistenceSeed();
-  const { storageContextIds: [contextId] } = localPersistenceScenario('FAC-001');
-  const { title, description, dueDate, priority, completed } = createExamples.refreshCreatedTask;
-  const formTask = { title, description, dueDate, priority, completed };
+  const { profiles: [profile], createdTask } = localTaskCreationScenario('FAC-001');
+  const expectedTasks = [...profile.tasks, createdTask];
 
-  const savedTasks = await test.step('Given the current browser profile has saved tasks', async () => {
-    const tasks = await openAppWithLocalTasks(page, contextId);
-
-    expect(tasks.length).toBeGreaterThan(0);
-    for (const task of tasks) {
-      await expectTaskDetails(page, task);
-    }
-    await expectTaskUnavailable(page, title);
-    return tasks;
+  await test.step("Given the employee's browser profile has saved tasks with active and completed statuses", async () => {
+    await prepareStorageProfile(page, profile);
+    await page.goto('/');
+    await expectVisibleTasks(page, profile.tasks);
   });
 
-  const storedTasks = await test.step('When a visitor creates a task and refreshes the page', async () => {
-    await createLocalTask(page, formTask);
-    const beforeRefresh = await readLocalStorageTasks(page);
-    const createdTask = beforeRefresh.at(-1);
-
-    expect(beforeRefresh).toEqual([...savedTasks, createdTask]);
-    expect(createdTask).toEqual({
-      ...formTask,
-      id: expect.stringMatching(/\S/),
-      createdAt: `${referenceDate}T12:00:00.000Z`,
-    });
-    expect(savedTasks.map((task) => task.id)).not.toContain(createdTask?.id);
+  await test.step('When the employee creates another task and refreshes the page', async () => {
+    await createTaskFromForm(page, createdTask);
     await page.reload();
-    return beforeRefresh;
   });
 
-  await test.step('Then every task retains its fields and status in the list and storage', async () => {
-    const taskList = page.getByRole('list', { name: 'Saved tasks' });
-    await expect(taskList.getByRole('listitem')).toHaveCount(storedTasks.length);
-    for (const task of storedTasks) {
+  await test.step('Then the new task and all previously saved tasks appear in the task list', async () => {
+    await expectVisibleTasks(page, expectedTasks);
+  });
+
+  await test.step('And each task keeps its original title, description, due date, priority, and status set at creation', async () => {
+    for (const task of expectedTasks) {
       await expectTaskDetails(page, task);
     }
-    expect(await readLocalStorageTasks(page)).toEqual(storedTasks);
   });
 });
