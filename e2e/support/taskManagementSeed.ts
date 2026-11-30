@@ -26,7 +26,6 @@ type TaskManagementSeed = {
   referenceDate: string;
   tasks: SeedTask[];
   createExamples: Record<string, Omit<SeedTask, 'id' | 'createdAt'>>;
-  editExamples: Record<string, Omit<SeedTask, 'id' | 'createdAt'>>;
   filters: string[];
   viewports: Array<{
     name: string;

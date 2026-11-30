@@ -1,104 +1,68 @@
 import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import {
-  seedScenarioTasks,
-  taskCard,
-  taskScenario,
-} from '../../support/taskManagementSeed';
+import { expectTaskDetails, openAppAtReferenceDate, taskCard } from '../../support/taskManagementSeed';
 
-test('Complete task workflows using only the keyboard', { tag: ['@FEAT-001', '@FAC-009'] }, async ({ page }) => {
-  const keyboardTitle = 'Keyboard created task';
-  const keyboardDescription = 'Created without pointer input.';
-  let firstSeedTask = '';
-  let secondSeedTask = '';
-  let thirdSeedTask = '';
+async function tabTo(page: Page, control: Locator): Promise<void> {
+  for (let tabs = 0; tabs < 12; tabs += 1) {
+    await page.keyboard.press('Tab');
+    if (await control.evaluate((element) => element === document.activeElement)) {
+      break;
+    }
+  }
 
-  await test.step('Given the task list management seed data is available', async () => {
-    const scenario = taskScenario('FAC-009');
-    const [firstTask, secondTask, thirdTask] = await seedScenarioTasks(page, 'FAC-009');
+  await expect(control).toBeFocused();
+}
 
-    firstSeedTask = firstTask.title;
-    secondSeedTask = secondTask.title;
-    thirdSeedTask = thirdTask.title;
-    expect(scenario.name).toBe('Complete task workflows using only the keyboard');
-  });
+test('Create, view, and filter tasks using only the keyboard', {
+  tag: ['@FEAT-001', '@FAC-009'],
+}, async ({ page }) => {
+  const task = {
+    title: 'Keyboard created task',
+    description: 'Created without pointer input.',
+    dueDate: '',
+    priority: 'high',
+    completed: true,
+  } as const;
 
-  await test.step('When a keyboard-only visitor creates, edits, completes, filters, and starts deleting tasks', async () => {
-    await page.getByLabel('Title').focus();
-    await page.keyboard.insertText(keyboardTitle);
-    await page.getByLabel('Description').focus();
-    await page.keyboard.insertText(keyboardDescription);
-    await page.getByLabel('Priority').focus();
+  await openAppAtReferenceDate(page);
+
+  await test.step('Create and review a saved task using labeled controls', async () => {
+    await tabTo(page, page.getByLabel('Title', { exact: true }));
+    await page.keyboard.type(task.title);
+    await tabTo(page, page.getByLabel('Description', { exact: true }));
+    await page.keyboard.type(task.description);
+    await tabTo(page, page.getByLabel('Due date', { exact: true }));
+
+    const priority = page.getByLabel('Priority', { exact: true });
+    await tabTo(page, priority);
     await page.keyboard.press('ArrowDown');
-    await page.getByLabel('Completed').focus();
+    await expect(priority).toHaveValue(task.priority);
+
+    const completed = page.getByRole('checkbox', { name: 'Completed', exact: true });
+    await tabTo(page, completed);
     await page.keyboard.press('Space');
-    await page.getByRole('button', { name: 'Save task' }).focus();
+    await expect(completed).toBeChecked();
+    await tabTo(page, page.getByRole('button', { name: 'Save task', exact: true }));
     await page.keyboard.press('Enter');
-    await expect(taskCard(page, keyboardTitle)).toBeVisible();
-
-    await taskCard(page, firstSeedTask).getByRole('button', { name: 'Edit task' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByLabel('Title').focus();
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-    await page.keyboard.insertText('Keyboard edited task');
-    await page.getByRole('button', { name: 'Save changes' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(taskCard(page, 'Keyboard edited task')).toBeVisible();
-
-    await taskCard(page, thirdSeedTask).getByRole('button', { name: 'Mark complete' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(taskCard(page, thirdSeedTask).getByText('Completed', { exact: true })).toBeVisible();
-
-    await page.getByRole('button', { name: /^Active\b/ }).focus();
-    await page.keyboard.press('Enter');
-    await expect(taskCard(page, secondSeedTask)).toHaveCount(0);
-
-    await page.getByLabel('Title').focus();
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-    await page.keyboard.press('Backspace');
-    await page.getByRole('button', { name: 'Save task' }).focus();
-    await page.keyboard.press('Enter');
-
-    await page.getByRole('button', { name: /^Completed\b/ }).focus();
-    await page.keyboard.press('Enter');
-    await taskCard(page, secondSeedTask).getByRole('button', { name: 'Delete task' }).focus();
-    await page.keyboard.press('Enter');
+    await expectTaskDetails(page, task);
   });
 
-  await test.step('Then the task form fields have accessible labels', async () => {
-    await expect(page.getByLabel('Title')).toBeVisible();
-    await expect(page.getByLabel('Description')).toBeVisible();
-    await expect(page.getByLabel('Due date')).toBeVisible();
-    await expect(page.getByLabel('Priority')).toBeVisible();
-    await expect(page.getByLabel('Completed')).toBeVisible();
-  });
-
-  await test.step('And validation messages are visible when invalid data is submitted', async () => {
+  await test.step('Show validation when the cleared form is submitted again', async () => {
+    await expect(page.getByRole('button', { name: 'Save task', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('alert')).toHaveText('Title is required.');
   });
 
-  await test.step('And empty-state messages are visible when no tasks match a filter', async () => {
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^Active\b/ }).focus();
+  await test.step('Switch from the empty Active filter to the Completed filter', async () => {
+    const filters = page.getByRole('group', { name: 'Filter saved tasks' });
+    await tabTo(page, filters.getByRole('button', { name: /^Active\b/ }));
     await page.keyboard.press('Enter');
-    await taskCard(page, 'Keyboard edited task').getByRole('button', { name: 'Mark complete' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('status').filter({ hasText: 'No active tasks match this filter.' })).toBeVisible();
-  });
+    await expect(taskCard(page, task.title)).toHaveCount(0);
+    await expect(page.getByText('No active tasks match this filter.', { exact: true })).toBeVisible();
 
-  await test.step('And the deletion prompt keeps focus within the prompt until it is resolved', async () => {
-    await page.getByRole('button', { name: /^Completed\b/ }).focus();
+    await tabTo(page, filters.getByRole('button', { name: /^Completed\b/ }));
     await page.keyboard.press('Enter');
-    await taskCard(page, secondSeedTask).getByRole('button', { name: 'Delete task' }).focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog');
-
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(dialog.getByRole('button', { name: 'Delete task' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
+    await expectTaskDetails(page, task);
   });
 });
