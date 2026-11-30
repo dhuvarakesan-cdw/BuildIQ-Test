@@ -20,7 +20,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'test -d node_modules || npm install; npm run dev -- --port 4173',
+      command: '(test -x node_modules/.bin/vite || npm install) && npm run dev -- --port 4173 --strictPort',
       cwd: '../frontend',
       url: 'http://127.0.0.1:4173/',
       reuseExistingServer: false,

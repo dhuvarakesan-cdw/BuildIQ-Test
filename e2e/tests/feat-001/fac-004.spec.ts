@@ -1,72 +1,62 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import {
-  chooseFilter,
-  seedScenarioTasks,
-  taskCard,
-  taskScenario,
-} from '../../support/taskManagementSeed';
+import { chooseFilter, openTaskList, scenarioTasks, taskCard } from '../../support/taskManagementSeed';
+import type { SeedTask } from '../../support/taskManagementSeed';
 
-test('Filter all, active, completed, and empty task lists', { tag: ['@FEAT-001', '@FAC-004'] }, async ({ page }) => {
-  let activeTitles: string[] = [];
-  let completedTitles: string[] = [];
+async function expectSavedTasks(page: Page, tasks: SeedTask[]): Promise<void> {
+  await expect(page.getByRole('list', { name: 'Saved tasks' }).getByRole('listitem')).toHaveCount(tasks.length);
+  for (const task of tasks) {
+    await expect(taskCard(page, task.title)).toBeVisible();
+  }
+}
 
-  await test.step('Given the task list management seed data is available', async () => {
-    const scenario = taskScenario('FAC-004');
-    const tasks = await seedScenarioTasks(page, 'FAC-004');
+test('Filter all, active, completed, and empty task lists', { tag: ['@FEAT-001', '@FAC-004'] }, async ({ page, context }) => {
+  const tasks = scenarioTasks('FAC-004');
+  const activeTasks = tasks.filter((task) => !task.completed);
+  const completedTasks = tasks.filter((task) => task.completed);
 
-    activeTitles = tasks.filter((task) => !task.completed).map((task) => task.title);
-    completedTitles = tasks.filter((task) => task.completed).map((task) => task.title);
-    expect(scenario.name).toBe('Filter all, active, completed, and empty task lists');
+  await test.step('Given an employee has both active and completed tasks', async () => {
+    await openTaskList(page, tasks);
   });
 
-  await test.step('When a visitor chooses the all tasks filter', async () => {
+  await test.step('When the employee chooses All', async () => {
     await chooseFilter(page, 'All');
   });
 
   await test.step('Then active and completed tasks are shown together', async () => {
-    for (const title of [...activeTitles, ...completedTitles]) {
-      await expect(taskCard(page, title)).toBeVisible();
-    }
+    await expectSavedTasks(page, tasks);
   });
 
-  await test.step('When the visitor chooses the active tasks filter', async () => {
+  await test.step('When the employee chooses Active', async () => {
     await chooseFilter(page, 'Active');
   });
 
   await test.step('Then only active tasks are shown', async () => {
-    for (const title of activeTitles) {
-      await expect(taskCard(page, title)).toBeVisible();
-    }
-
-    for (const title of completedTitles) {
-      await expect(taskCard(page, title)).toHaveCount(0);
-    }
+    await expectSavedTasks(page, activeTasks);
   });
 
-  await test.step('When the visitor chooses the completed tasks filter', async () => {
+  await test.step('When the employee chooses Completed', async () => {
     await chooseFilter(page, 'Completed');
   });
 
   await test.step('Then only completed tasks are shown', async () => {
-    for (const title of completedTitles) {
-      await expect(taskCard(page, title)).toBeVisible();
-    }
-
-    for (const title of activeTitles) {
-      await expect(taskCard(page, title)).toHaveCount(0);
-    }
+    await expectSavedTasks(page, completedTasks);
   });
 
-  await test.step('When the selected filter has no matching tasks', async () => {
-    await chooseFilter(page, 'Active');
+  const completedOnlyPage = await test.step('Given the employee opens a task list with only completed tasks', async () => {
+    const completedPage = await context.newPage();
+    await openTaskList(completedPage, completedTasks);
+    await expectSavedTasks(completedPage, completedTasks);
+    return completedPage;
+  });
 
-    for (const title of activeTitles) {
-      await taskCard(page, title).getByRole('button', { name: 'Mark complete' }).click();
-    }
+  await test.step('When the employee chooses Active', async () => {
+    await chooseFilter(completedOnlyPage, 'Active');
   });
 
   await test.step('Then a visible empty-state message is shown', async () => {
-    await expect(page.getByRole('status').filter({ hasText: 'No active tasks match this filter.' })).toBeVisible();
+    await expect(completedOnlyPage.getByRole('status').filter({ hasText: 'No active tasks match this filter.' })).toBeVisible();
+    await expect(completedOnlyPage.getByRole('list', { name: 'Saved tasks' }).getByRole('listitem')).toHaveCount(0);
   });
 });
