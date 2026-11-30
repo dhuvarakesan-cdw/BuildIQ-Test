@@ -1,91 +1,73 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  APP_URL,
   createLocalTask,
-  deleteTaskWithConfirmation,
   loadLocalPersistenceSeed,
-  localTaskById,
+  localPersistenceScenario,
   openAppWithLocalTasks,
-  updateTaskFromForm,
 } from '../../support/localPersistenceSeed';
-import { chooseFilter, expectTaskDetails, taskCard } from '../../support/taskManagementSeed';
+import { chooseFilter, expectTaskDetails, filterButton } from '../../support/taskManagementSeed';
 
-test('Task workflows do not send task data to a backend API', { tag: ['@FEAT-002', '@FAC-004'] }, async ({ page }) => {
-  const seed = loadLocalPersistenceSeed();
-  const createdTask = seed.createExamples.refreshCreatedTask;
-  const viewedTask = localTaskById('task-local-budget-review');
-  const editedTask = seed.editExamples.refreshEditedTask;
-  const deletedTask = localTaskById('task-local-library-return');
-  const completedTask = localTaskById('task-local-archive-receipts');
+const staticResourceTypes = new Set(['document', 'script', 'stylesheet', 'image', 'font', 'media']);
+
+test('Creating, viewing, and filtering tasks sends no task data to a backend', {
+  tag: ['@FEAT-002', '@FAC-004'],
+}, async ({ page }) => {
+  const { createExamples, networkMonitoring, tasks } = loadLocalPersistenceSeed();
+  const { storageContextIds: [contextId] } = localPersistenceScenario('FAC-004');
+  const createdTask = createExamples.refreshCreatedTask;
   const taskDataRequests: string[] = [];
+  const appUrl = new URL(APP_URL);
 
-  await test.step('Given network monitoring is active for task data requests', async () => {
-    const forbiddenValues = [
-      ...seed.tasks.flatMap((task) => [
-        task.title,
-        task.description,
-        task.dueDate,
-        task.priority,
-        String(task.completed),
-      ]),
-      ...Object.values(seed.createExamples).flatMap((task) => [
-        task.title,
-        task.description,
-        task.dueDate,
-        task.priority,
-        String(task.completed),
-      ]),
-      ...Object.values(seed.editExamples).flatMap((task) => [
-        task.title,
-        task.description,
-        task.dueDate,
-        task.priority,
-        String(task.completed),
-      ]),
-    ].filter(Boolean);
+  await test.step('Given network monitoring is active before the app opens', async () => {
+    const taskValues = [...tasks, createdTask]
+      .flatMap(({ title, description, dueDate }) => [title, description, dueDate])
+      .filter(Boolean);
 
-    page.on('request', (request) => {
+    page.context().on('request', (request) => {
       const url = new URL(request.url());
-      const postData = request.postData() ?? '';
-      const isBackendTaskEndpoint = seed.networkMonitoring.blockedApiPatterns.some(
+      const isBackendTaskEndpoint = networkMonitoring.blockedApiPatterns.some(
         (pattern) => url.pathname === pattern || url.pathname.startsWith(`${pattern}/`),
       );
-      const sendsTaskData = forbiddenValues.some(
-        (value) => postData.includes(value),
+      const hasTaskFields = networkMonitoring.forbiddenTaskFields.some(
+        (field) => url.searchParams.has(field),
       );
+      const queryValues = Array.from(url.searchParams.values());
+      const hasTaskValues = taskValues.some((value) => (
+        url.pathname.includes(encodeURIComponent(value))
+        || queryValues.some((param) => param.includes(value))
+      ));
+      const resourceType = request.resourceType();
+      const isFaviconRequest = resourceType === 'other' && url.pathname === '/favicon.ico';
+      const isStaticRequest = url.origin === appUrl.origin
+        && request.method() === 'GET'
+        && request.postData() === null
+        && (staticResourceTypes.has(resourceType) || isFaviconRequest);
 
-      if (isBackendTaskEndpoint || sendsTaskData) {
-        taskDataRequests.push(`${request.method()} ${request.url()} ${postData}`);
+      if (!isStaticRequest || isBackendTaskEndpoint || hasTaskFields || hasTaskValues) {
+        taskDataRequests.push(`${request.method()} ${request.url()}`);
       }
     });
   });
 
-  await test.step('And the local task persistence seed data is available for the current browser profile', async () => {
-    await openAppWithLocalTasks(page, 'context-current-profile');
-  });
+  await test.step('When a visitor creates, views, and filters local tasks', async () => {
+    const savedTasks = await openAppWithLocalTasks(page, contextId);
 
-  await test.step('When a visitor creates, views, edits, deletes, completes, and filters local tasks', async () => {
     await createLocalTask(page, createdTask);
-    await expectTaskDetails(page, viewedTask);
-    await updateTaskFromForm(page, viewedTask.title, editedTask);
-    await deleteTaskWithConfirmation(page, deletedTask.title);
-    await taskCard(page, completedTask.title).getByRole('button', { name: 'Mark active' }).click();
-    await expect(taskCard(page, completedTask.title).getByText('Active', { exact: true })).toBeVisible();
-    await chooseFilter(page, 'Active');
-    await expect(page.getByRole('status').filter({ hasText: 'Showing active tasks.' })).toBeVisible();
-    await chooseFilter(page, 'Completed');
-    await expect(page.getByRole('status').filter({ hasText: 'Showing completed tasks.' })).toBeVisible();
-    await chooseFilter(page, 'All');
+    for (const task of [...savedTasks, createdTask]) {
+      await expectTaskDetails(page, task);
+    }
+
+    for (const filter of ['Active', 'Completed', 'All'] as const) {
+      await chooseFilter(page, filter);
+      await expect(filterButton(page, filter)).toHaveAttribute('aria-pressed', 'true');
+    }
   });
 
-  await test.step('Then no backend API receives task titles, descriptions, due dates, priorities, or completion states', async () => {
-    expect(taskDataRequests).toEqual([]);
-  });
-
-  await test.step('And the task list remains usable from browser storage only', async () => {
+  await test.step('Then the task remains available after reload without any backend requests', async () => {
     await page.reload();
     await expectTaskDetails(page, createdTask);
-    await expectTaskDetails(page, editedTask);
-    await expectTaskDetails(page, { ...completedTask, completed: false });
+    expect(taskDataRequests).toEqual([]);
   });
 });

@@ -1,16 +1,9 @@
-import { expect, Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  SeedTask,
-  createTaskFromForm,
-  editTask,
-  expectTaskDetails,
-  fillTaskForm,
-  taskCard,
-} from './taskManagementSeed';
+import { createTaskFromForm, type SeedTask } from './taskManagementSeed';
 
 type StorageContextSeed = {
   id: string;
@@ -22,7 +15,6 @@ type StorageContextSeed = {
 
 type ScenarioSeed = {
   name: string;
-  taskIds: string[];
   storageContextIds: string[];
 };
 
@@ -33,11 +25,9 @@ type LocalPersistenceSeed = {
   referenceDate: string;
   tasks: SeedTask[];
   storageContexts: StorageContextSeed[];
-  createExamples: Record<string, SeedTask>;
-  editExamples: Record<string, SeedTask>;
+  createExamples: Record<string, Omit<SeedTask, 'id' | 'createdAt'>>;
   networkMonitoring: {
     blockedApiPatterns: string[];
-    observedFlows: string[];
     forbiddenTaskFields: string[];
   };
   scenarios: Record<string, ScenarioSeed>;
@@ -77,10 +67,6 @@ export function localTaskById(taskId: string): SeedTask {
   }
 
   return task;
-}
-
-export function localScenarioTasks(facId: string): SeedTask[] {
-  return localPersistenceScenario(facId).taskIds.map(localTaskById);
 }
 
 export function localStorageContext(contextId: string): StorageContextSeed {
@@ -177,6 +163,15 @@ export async function expectLocalStorageTasks(
   );
 }
 
+export async function readLocalStorageTasks(page: Page): Promise<SeedTask[]> {
+  const { storageKey } = loadLocalPersistenceSeed();
+
+  return page.evaluate((key) => {
+    const stored = globalThis.localStorage.getItem(key);
+    return stored === null ? [] : JSON.parse(stored) as SeedTask[];
+  }, storageKey);
+}
+
 export async function expectTaskUnavailable(
   page: Page,
   title: string,
@@ -186,34 +181,9 @@ export async function expectTaskUnavailable(
   ).toHaveCount(0);
 }
 
-export async function deleteTaskWithConfirmation(
-  page: Page,
-  title: string,
-): Promise<void> {
-  const card = taskCard(page, title);
-
-  await card.getByRole('button', { name: 'Delete task' }).click();
-  await expect(
-    page.getByRole('dialog', { name: `Delete "${title}"?` }),
-  ).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete task' }).click();
-  await expectTaskUnavailable(page, title);
-}
-
-export async function updateTaskFromForm(
-  page: Page,
-  originalTitle: string,
-  update: SeedTask,
-): Promise<void> {
-  await editTask(page, originalTitle);
-  await fillTaskForm(page, update);
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expectTaskDetails(page, update);
-}
-
 export async function createLocalTask(
   page: Page,
-  task: SeedTask,
+  task: Omit<SeedTask, 'id' | 'createdAt'>,
 ): Promise<void> {
   await createTaskFromForm(page, task);
 }
