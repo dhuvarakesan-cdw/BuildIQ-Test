@@ -72,29 +72,6 @@
       "completed": false
     }
   },
-  "editExamples": {
-    "savedUpdate": {
-      "title": "Review approved design proposal",
-      "description": "Update notes after stakeholder approval.",
-      "dueDate": "2026-12-08",
-      "priority": "high",
-      "completed": true
-    },
-    "canceledUpdate": {
-      "title": "Canceled title should not persist",
-      "description": "Canceled description should not persist.",
-      "dueDate": "2026-12-20",
-      "priority": "high",
-      "completed": true
-    },
-    "emptyTitleUpdate": {
-      "title": "",
-      "description": "This edit should not save because the title is empty.",
-      "dueDate": "2026-12-01",
-      "priority": "low",
-      "completed": false
-    }
-  },
   "filters": [
     "all",
     "active",
@@ -120,7 +97,7 @@
       ]
     },
     "FAC-002": {
-      "name": "Reject empty titles while creating and editing",
+      "name": "Reject empty titles while creating",
       "taskIds": [
         "task-active-design-review"
       ]
@@ -141,27 +118,6 @@
         "task-no-due-date"
       ]
     },
-    "FAC-005": {
-      "name": "Save and cancel task edits",
-      "taskIds": [
-        "task-active-design-review",
-        "task-no-due-date"
-      ]
-    },
-    "FAC-006": {
-      "name": "Confirm or cancel task deletion",
-      "taskIds": [
-        "task-completed-invoice",
-        "task-no-due-date"
-      ]
-    },
-    "FAC-007": {
-      "name": "Toggle tasks between active and completed filters",
-      "taskIds": [
-        "task-active-design-review",
-        "task-completed-invoice"
-      ]
-    },
     "FAC-008": {
       "name": "Distinguish active overdue tasks from non-overdue tasks",
       "taskIds": [
@@ -171,12 +127,8 @@
       ]
     },
     "FAC-009": {
-      "name": "Complete task workflows using only the keyboard",
-      "taskIds": [
-        "task-active-design-review",
-        "task-completed-invoice",
-        "task-no-due-date"
-      ]
+      "name": "Create, view, and filter tasks using only the keyboard",
+      "taskIds": []
     },
     "FAC-010": {
       "name": "Use task management on desktop and mobile viewports",
@@ -186,6 +138,20 @@
         "task-overdue-renewal",
         "task-completed-past-due-report",
         "task-no-due-date"
+      ]
+    },
+    "FAC-011": {
+      "name": "Saved active and completed tasks are read-only",
+      "taskIds": [
+        "task-active-design-review",
+        "task-completed-invoice"
+      ]
+    },
+    "FAC-012": {
+      "name": "Find new tasks under All and their initial status filters",
+      "taskIds": [
+        "task-no-due-date",
+        "task-completed-past-due-report"
       ]
     }
   }
