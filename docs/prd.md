@@ -6,7 +6,7 @@
 
 - **Product/Application:** Personal Task Management Application
 - **Document ID:** PRD-PTMA
-- **Version:** 0.1
+- **Version:** 0.2
 - **Status:** Draft
 - **Owner:** TBD
 - **Contributors:** TBD
@@ -16,34 +16,34 @@
 
 ## 1. Executive Summary
 
-The Personal Task Management Application is a simple React-based MVP for individual employees at a small business to create, view, edit, delete, and track daily tasks. The application focuses on a lightweight personal task list rather than collaboration, management reporting, or team assignment workflows.
+The Personal Task Management Application is a simple React-based MVP for individual employees at a small business to create and view daily tasks. The application focuses on a lightweight personal task list rather than collaboration, management reporting, or team assignment workflows.
 
-The MVP stores tasks in browser local storage with no backend, user accounts, or authentication. Users can manage task title, description, due date, priority, and completion status, then filter tasks by all, active, and completed.
+The MVP stores tasks in browser local storage with no backend, user accounts, or authentication. Users can set task title, description, due date, priority, and completion status at creation, then filter the read-only task list by all, active, and completed.
 
-Expected value is reliable individual task organization: users should be able to complete the core task management flows without assistance during manual usability testing.
+Expected value is reliable individual task organization: users should be able to create and view tasks without assistance during manual usability testing.
 
 ## 2. Problem Statement
 
-Individual employees need a lightweight daily to-do list to stay organized. The organization does not yet have evidence for the problem; validation will occur during MVP usability testing. Without a simple personal tracker, daily tasks may be harder to capture, update, complete, and review consistently.
+Individual employees need a lightweight daily to-do list to stay organized. The organization does not yet have evidence for the problem; validation will occur during MVP usability testing. Without a simple personal tracker, daily tasks may be harder to capture and review consistently.
 
 ## 3. Product Vision
 
-The target end state is a simple, responsive React task management application that lets an individual employee maintain a personal daily task list in the browser. The application should make core task actions fast, understandable, and reliable without requiring a backend, account setup, collaboration model, or training.
+The target end state is a simple, responsive React task management application that lets an individual employee capture and review personal daily tasks in the browser. The application should make core task actions fast, understandable, and reliable without requiring a backend, account setup, collaboration model, or training.
 
 ## 4. Goals and Success Measures
 
 ### 4.1 Goals
 
-- Enable individual employees to create, view, edit, delete, and complete personal daily tasks.
+- Enable individual employees to create and view personal daily tasks.
 - Provide a simple list experience with filters for all, active, and completed tasks.
 - Preserve tasks locally in the browser without requiring backend infrastructure or login.
-- Handle MVP edge cases for empty titles, missing due dates, overdue tasks, and accidental deletion.
+- Handle MVP edge cases for empty titles, missing due dates, and overdue tasks.
 
 ### 4.2 Success Measures
 
 | ID | Measure | Baseline | Target | Measurement Method |
 |---|---|---:|---:|---|
-| KPI-001 | Core flow completion without assistance | TBD | 4 of 5 test users | Manual usability test covering create, view, edit, delete, and complete flows |
+| KPI-001 | Core flow completion without assistance | TBD | 4 of 5 test users | Manual usability test covering create and view flows |
 | KPI-002 | Must-priority requirement acceptance | 0 accepted Must requirements | 100% accepted Must requirements | Product acceptance review against PRD acceptance criteria |
 
 ## 5. Scope
@@ -52,15 +52,13 @@ The target end state is a simple, responsive React task management application t
 
 - React-based task management MVP.
 - Personal task creation with title, description, due date, priority, and completion status.
-- Task viewing in a single list with filters for all, active, and completed tasks.
-- Task editing for supported task attributes.
-- Task deletion with confirmation before deletion.
-- Task completion tracking.
+- Read-only task viewing in a single list with filters for all, active, and completed tasks.
 - Browser local storage persistence.
 - Basic accessibility, responsive layout, and local data privacy.
 
 ### 5.2 Out of Scope
 
+- Editing or deleting saved tasks, including changing their completion status after creation.
 - Collaboration between users.
 - Task assignment to other users.
 - Notifications and reminders.
@@ -76,7 +74,7 @@ The target end state is a simple, responsive React task management application t
 ### PERSONA-001 — Individual Employee
 
 - **Description:** An employee at a small business managing only their own daily tasks.
-- **Primary Need:** Quickly capture, review, update, and complete personal daily tasks.
+- **Primary Need:** Quickly capture and review personal daily tasks.
 - **Key Pain Point:** Needs a lightweight way to stay organized without collaboration or management overhead.
 
 ### PERSONA-002 — Manager
@@ -110,7 +108,7 @@ The target end state is a simple, responsive React task management application t
 
 **Requirement**
 
-The system shall allow an individual employee to create a personal task with title, description, due date, priority, and completion status.
+The system shall allow an individual employee to create a personal task with title, description, due date, priority, and completion status. Completion status can be set only at creation.
 
 **Business Rationale**
 
@@ -119,9 +117,10 @@ Task creation is the foundation of the application and directly supports the nee
 **Acceptance Criteria**
 
 1. Given the user enters a non-empty task title, when the user saves the task, then the task appears in the task list.
-2. Given the user provides description, due date, and priority, when the task is saved, then those values are displayed or available when viewing or editing the task.
+2. Given the user provides description, due date, and priority, when the task is saved, then those values are displayed or available when viewing the task.
 3. Given the user attempts to save a task with an empty title, when the save action is submitted, then the task is not created and a validation message is shown.
 4. Given the user creates a task without a due date, when the task is saved, then the task is created and clearly shows no due date is set.
+5. Given the user saves a new task as active or completed, when the user selects the corresponding filter, then the saved task is shown under that filter and not under the opposite filter.
 
 ---
 
@@ -133,7 +132,7 @@ Task creation is the foundation of the application and directly supports the nee
 
 **Requirement**
 
-The system shall display tasks in a single list and allow the user to filter the list by all, active, and completed tasks.
+The system shall display saved tasks in a single read-only list and allow the user to filter the list by all, active, and completed tasks.
 
 **Business Rationale**
 
@@ -145,73 +144,7 @@ A simple filtered list keeps the MVP lightweight while helping users focus on cu
 2. Given active tasks exist, when the user selects the active filter, then only incomplete tasks are shown.
 3. Given completed tasks exist, when the user selects the completed filter, then only completed tasks are shown.
 4. Given no tasks match a selected filter, when the filter is active, then an empty-state message is shown.
-
----
-
-### PRD-FR-003 — Edit Task
-
-- **Priority:** Must
-- **Feature:** FEAT-001
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall allow the user to edit an existing task’s title, description, due date, priority, and completion status.
-
-**Business Rationale**
-
-Daily task details change, and users need to keep their personal task list accurate without deleting and recreating tasks.
-
-**Acceptance Criteria**
-
-1. Given an existing task, when the user changes supported task fields and saves, then the updated values are reflected in the task list or task detail display.
-2. Given the user edits a task title to be empty, when the user attempts to save, then the update is rejected and a validation message is shown.
-3. Given the user cancels an edit, when the task returns to its prior state, then no edited values are saved.
-
----
-
-### PRD-FR-004 — Delete Task
-
-- **Priority:** Must
-- **Feature:** FEAT-001
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall allow the user to delete a task only after confirming the deletion.
-
-**Business Rationale**
-
-Deletion is necessary for task list maintenance, while confirmation reduces the risk of accidental loss.
-
-**Acceptance Criteria**
-
-1. Given an existing task, when the user selects delete, then a confirmation prompt is displayed before deletion occurs.
-2. Given the confirmation prompt is displayed, when the user confirms deletion, then the task is removed from the task list.
-3. Given the confirmation prompt is displayed, when the user cancels deletion, then the task remains unchanged in the task list.
-
----
-
-### PRD-FR-005 — Track Completion Status
-
-- **Priority:** Must
-- **Feature:** FEAT-001
-- **Persona:** PERSONA-001
-
-**Requirement**
-
-The system shall allow the user to mark a task as completed or active.
-
-**Business Rationale**
-
-Completion tracking is required for users to monitor daily progress and separate active work from finished work.
-
-**Acceptance Criteria**
-
-1. Given an active task, when the user marks it complete, then the task status changes to completed.
-2. Given a completed task, when the user marks it active, then the task status changes to active.
-3. Given the completed filter is selected, when an active task is marked complete, then the completed task appears under the completed filter.
-4. Given the active filter is selected, when a completed task is marked active, then the active task appears under the active filter.
+5. Given a task has been saved, when the user views it, then no controls are available to edit or delete it or change its completion status.
 
 ---
 
@@ -231,9 +164,8 @@ Local persistence supports a small-business MVP with lower technical complexity 
 
 **Acceptance Criteria**
 
-1. Given the user creates or edits tasks, when the browser page is refreshed, then saved tasks remain available.
-2. Given the user deletes a task and confirms deletion, when the browser page is refreshed, then the deleted task does not reappear.
-3. Given the user uses a different browser profile or device, when they open the application, then tasks from the original browser profile are not available.
+1. Given the user creates tasks, when the browser page is refreshed, then saved tasks remain available.
+2. Given the user uses a different browser profile or device, when they open the application, then tasks from the original browser profile are not available.
 
 ---
 
@@ -270,7 +202,7 @@ The system shall support basic accessible task management interactions through l
 
 **Acceptance Criteria**
 
-1. A keyboard-only user can create, edit, complete, filter, and initiate deletion of a task without using a mouse.
+1. A keyboard-only user can create a task, view saved tasks, and use the filters without using a mouse.
 2. Form inputs for title, description, due date, priority, and completion status have accessible labels.
 3. Validation and empty-state messages are visible to users when triggered.
 
@@ -288,7 +220,7 @@ The system shall provide a usable responsive layout for desktop and mobile-width
 **Acceptance Criteria**
 
 1. At desktop width, the task list and task form are usable without horizontal scrolling.
-2. At mobile-width browser sizes, the task form, task list, filters, and task actions remain visible and usable without horizontal scrolling.
+2. At mobile-width browser sizes, the task form, task list, and filters remain visible and usable without horizontal scrolling.
 
 ---
 
@@ -303,46 +235,27 @@ The system shall keep MVP task data in browser local storage and shall not trans
 
 **Acceptance Criteria**
 
-1. During create, view, edit, delete, complete, and filter flows, no task data is sent to a backend API.
+1. During create, view, and filter flows, no task data is sent to a backend API.
 2. Task data persists only in the browser storage available to the current browser profile.
 
 ## 10. User Journeys
 
-### JOURNEY-001 — Create and Complete a Daily Task
+### JOURNEY-001 — Create and View a Daily Task
 
 1. The individual employee opens the React task management application.
-2. The employee enters a task title, optional description, due date, and priority.
-3. The employee saves the task and sees it in the active task list.
-4. The employee marks the task complete when finished.
-5. The task appears when the completed filter is selected.
+2. The employee enters a task title, optional description, due date, and priority, and sets the task status to active.
+3. The employee saves the task and sees it in the task list.
+4. The employee selects the active filter and sees the saved task in the filtered list.
 
-**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-005, PRD-FR-006, PRD-NFR-001, PRD-NFR-002, PRD-NFR-003
-
-### JOURNEY-002 — Edit an Existing Task
-
-1. The individual employee identifies a task that needs updated details.
-2. The employee opens the task for editing.
-3. The employee changes supported fields and saves.
-4. The updated task values appear in the task list or task detail display.
-
-**Related Requirements:** PRD-FR-003, PRD-FR-006, PRD-NFR-001, PRD-NFR-002, PRD-NFR-003
-
-### JOURNEY-003 — Delete a Task Safely
-
-1. The individual employee selects delete on an existing task.
-2. The application displays a deletion confirmation prompt.
-3. The employee confirms deletion.
-4. The task is removed and does not return after page refresh.
-
-**Related Requirements:** PRD-FR-004, PRD-FR-006, PRD-NFR-001, PRD-NFR-003
+**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-006, PRD-NFR-001, PRD-NFR-002, PRD-NFR-003
 
 ## 11. Feature Breakdown
 
 ### FEAT-001 — Task List Management
 
-- **Summary:** Create, view, edit, delete, complete, filter, and identify overdue personal tasks in a single-list interface.
+- **Summary:** Create, view, filter, and identify overdue personal tasks in a single-list interface. Saved tasks are read-only.
 - **Priority:** Must
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-FR-005, PRD-FR-007, PRD-NFR-001, PRD-NFR-002
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-007, PRD-NFR-001, PRD-NFR-002
 - **Expected Spec File:** `specs/FEAT-001-task-list-management.spec.md`
 
 ### FEAT-002 — Local Task Persistence
@@ -366,7 +279,6 @@ The system shall keep MVP task data in browser local storage and shall not trans
 |---|---|---|---|---|
 | RISK-001 | Problem evidence is not available before development | Medium | Medium | Validate value through manual MVP usability testing |
 | RISK-002 | Browser local storage does not sync across devices or browser profiles | Medium | High | Set expectations in scope and acceptance criteria that MVP data is local only |
-| RISK-003 | Users may accidentally delete tasks | Medium | Medium | Require confirmation before deletion |
 | RISK-004 | The 2-week MVP timeline may limit polish or additional features | Medium | Medium | Prioritize Must requirements and defer out-of-scope collaboration, notifications, and reporting |
 
 ## 14. Open Questions
@@ -380,14 +292,14 @@ The system shall keep MVP task data in browser local storage and shall not trans
 - **Target Release:** MVP within 2 weeks.
 - **Rollout Approach:** Pilot with manual usability testing before broader small-business use.
 - **Migration Considerations:** No migration is required for MVP because no existing backend or account data is in scope.
-- **Training/Support Considerations:** Training should be minimal; users should be able to complete create, view, edit, delete, and complete flows without assistance during usability testing.
+- **Training/Support Considerations:** Training should be minimal; users should be able to create and view tasks without assistance during usability testing.
 
 ## 16. Definition of Product Success
 
 The product is successful when:
 
-- At least 4 of 5 manual usability test users complete create, view, edit, delete, and complete flows without assistance.
-- Users can manage personal daily tasks using the supported fields and filters.
+- At least 4 of 5 manual usability test users complete create and view flows without assistance.
+- Users can create personal daily tasks with the supported fields and view them using the supported filters.
 - Tasks persist in browser local storage across page refreshes.
 - All Must-priority requirements are accepted.
 - Required quality, security, and compliance outcomes are evidenced.

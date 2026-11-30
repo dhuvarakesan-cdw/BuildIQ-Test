@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import App from './App';
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 describe('App foundation shell', () => {
   /**
    * run_id: 35306f6022d14dfd8e12d63556bf03ad; task_id: TASK-004;
@@ -64,20 +68,16 @@ describe('App foundation shell', () => {
     expect(screen.getByText(
       /no backend services, accounts, authentication, analytics, telemetry, or cross-device sync are used/i,
     )).toBeInTheDocument();
-    expect(screen.getByText(
-      /saved tasks remain after refresh, and confirmed deletions remain deleted after refresh/i,
-    )).toBeInTheDocument();
+    expect(screen.getByText('Saved tasks remain after refresh.')).toBeInTheDocument();
     expect(screen.getByText(
       /not available from another browser profile or another device/i,
     )).toBeInTheDocument();
   });
 
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-003;
-   * AC-006: verifies a valid form submission creates a task with entered
-   * fields, then edit mode updates the saved task values.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
+   * Verifies both initial statuses are saved, displayed read-only, and filterable.
    */
-  it('creates and updates a task from submitted form fields', () => {
+  it('creates both initial statuses, displays them read-only, and filters them', () => {
     render(<App />);
 
     fireEvent.change(screen.getByLabelText('Title'), {
@@ -87,7 +87,7 @@ describe('App foundation shell', () => {
       target: { value: 'Confirm room setup' },
     });
     fireEvent.change(screen.getByLabelText('Due date'), {
-      target: { value: '2026-12-02' },
+      target: { value: '9999-12-31' },
     });
     fireEvent.change(screen.getByLabelText('Priority'), {
       target: { value: 'high' },
@@ -98,28 +98,47 @@ describe('App foundation shell', () => {
     expect(within(taskList).getByRole('heading', { name: 'Plan launch' }))
       .toBeInTheDocument();
     expect(within(taskList).getByText('Confirm room setup')).toBeInTheDocument();
-    expect(within(taskList).getByText('2026-12-02')).toBeInTheDocument();
+    expect(within(taskList).getByText('9999-12-31')).toBeInTheDocument();
     expect(within(taskList).getByText('High')).toBeInTheDocument();
 
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Edit task' }));
+    expect(within(taskList).getByText('Active', { exact: true })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText('Title'), {
       target: { value: 'Finalize launch plan' },
     });
     fireEvent.click(screen.getByLabelText('Completed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
 
-    expect(within(taskList).getByRole('heading', {
-      name: 'Finalize launch plan',
-    })).toBeInTheDocument();
-    expect(within(taskList).queryByRole('heading', { name: 'Plan launch' }))
-      .not.toBeInTheDocument();
-    expect(within(taskList).getByText('Completed')).toBeInTheDocument();
+    const [activeItem, completedItem] = within(taskList).getAllByRole('listitem');
+    expect(within(activeItem).getByRole('heading', { name: 'Plan launch' }))
+      .toBeInTheDocument();
+    expect(within(activeItem).getByText('Active', { exact: true })).toBeInTheDocument();
+    expect(within(completedItem).getByRole('heading', { name: 'Finalize launch plan' }))
+      .toBeInTheDocument();
+    expect(within(completedItem).getByText('Completed', { exact: true }))
+      .toBeInTheDocument();
+
+    for (const role of ['button', 'link', 'checkbox', 'switch', 'combobox', 'textbox']) {
+      expect(within(taskList).queryByRole(role)).not.toBeInTheDocument();
+    }
+
+    const filters = within(screen.getByRole('group', { name: 'Filter saved tasks' }));
+    const visibleTaskTitles = () => within(taskList).getAllByRole('heading')
+      .map((heading) => heading.textContent);
+    fireEvent.click(filters.getByRole('button', { name: 'Active 1' }));
+    expect(visibleTaskTitles()).toEqual(['Plan launch']);
+    expect(screen.getByText('Showing 1 active of 2 total tasks.')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: 'Completed 1' }));
+    expect(visibleTaskTitles()).toEqual(['Finalize launch plan']);
+    expect(screen.getByText('Showing 1 completed of 2 total tasks.')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: 'All 2' }));
+    expect(visibleTaskTitles()).toEqual(['Plan launch', 'Finalize launch plan']);
   });
 
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-003;
-   * AC-007: verifies empty title submission shows accessible validation and
-   * does not create a saved task.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
+   * Verifies visible, accessible title validation on an invalid creation.
    */
   it('shows validation and skips saving when the title is empty', () => {
     render(<App />);
@@ -137,36 +156,6 @@ describe('App foundation shell', () => {
   });
 
   /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-003;
-   * AC-008: verifies canceling edit returns to create mode and leaves the
-   * original task values unchanged.
-   */
-  it('cancels edit mode without saving edited values', () => {
-    render(<App />);
-
-    fireEvent.change(screen.getByLabelText('Title'), {
-      target: { value: 'Draft agenda' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
-
-    const taskList = screen.getByRole('list', { name: 'Saved tasks' });
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Edit task' }));
-    fireEvent.change(screen.getByLabelText('Title'), {
-      target: { value: 'Changed agenda' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
-
-    expect(screen.getByRole('button', { name: 'Save task' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save changes' }))
-      .not.toBeInTheDocument();
-    expect(within(taskList).getByRole('heading', { name: 'Draft agenda' }))
-      .toBeInTheDocument();
-    expect(within(taskList).queryByRole('heading', { name: 'Changed agenda' }))
-      .not.toBeInTheDocument();
-    expect(screen.getByLabelText('Title')).toHaveValue('');
-  });
-
-  /**
    * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-004;
    * AC-009: verifies all, active, and completed filters show matching tasks
    * and a filter-specific empty state when no task matches.
@@ -178,74 +167,19 @@ describe('App foundation shell', () => {
       target: { value: 'Call supplier' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
-    fireEvent.change(screen.getByLabelText('Title'), {
-      target: { value: 'Archive receipts' },
-    });
-    fireEvent.click(screen.getByLabelText('Completed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
-
     fireEvent.click(screen.getByRole('button', { name: /Active/ }));
     expect(screen.getByRole('button', { name: /Active/ }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: 'Call supplier' }))
       .toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Archive receipts' }))
-      .not.toBeInTheDocument();
-    expect(screen.getByText('Showing 1 active of 2 total tasks.'))
+    expect(screen.getByText('Showing 1 active of 1 total tasks.'))
       .toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Completed/ }));
-    expect(screen.getByRole('heading', { name: 'Archive receipts' }))
-      .toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Call supplier' }))
       .not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark active' }));
     expect(screen.getByText('No completed tasks match this filter.'))
       .toBeInTheDocument();
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-004;
-   * AC-010: verifies completion toggling, editing entry, and deletion only
-   * after confirmation while cancel and Escape keep the task.
-   */
-  it('toggles completion, enters edit mode, and deletes only after confirmation', () => {
-    render(<App />);
-
-    fireEvent.change(screen.getByLabelText('Title'), {
-      target: { value: 'Review proposal' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
-
-    const taskList = screen.getByRole('list', { name: 'Saved tasks' });
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Mark complete' }));
-    expect(within(taskList).getByText('Completed')).toBeInTheDocument();
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Mark active' }));
-    expect(within(taskList).getByText('Active')).toBeInTheDocument();
-
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Edit task' }));
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
-
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Delete task' }));
-    let dialog = screen.getByRole('dialog', { name: 'Delete "Review proposal"?' });
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('heading', { name: 'Review proposal' }))
-      .toBeInTheDocument();
-
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Delete task' }));
-    dialog = screen.getByRole('dialog', { name: 'Delete "Review proposal"?' });
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.getByRole('heading', { name: 'Review proposal' }))
-      .toBeInTheDocument();
-
-    fireEvent.click(within(taskList).getByRole('button', { name: 'Delete task' }));
-    dialog = screen.getByRole('dialog', { name: 'Delete "Review proposal"?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete task' }));
-    expect(screen.queryByRole('heading', { name: 'Review proposal' }))
-      .not.toBeInTheDocument();
-    expect(screen.getByText('No tasks saved yet.')).toBeInTheDocument();
   });
 });

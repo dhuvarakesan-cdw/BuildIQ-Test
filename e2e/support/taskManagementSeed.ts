@@ -26,7 +26,6 @@ type TaskManagementSeed = {
   referenceDate: string;
   tasks: SeedTask[];
   createExamples: Record<string, Omit<SeedTask, 'id' | 'createdAt'>>;
-  editExamples: Record<string, Omit<SeedTask, 'id' | 'createdAt'>>;
   filters: string[];
   viewports: Array<{
     name: string;
@@ -74,36 +73,13 @@ export function scenarioTasks(facId: string): SeedTask[] {
   });
 }
 
-export async function openAppAtReferenceDate(page: Page): Promise<void> {
+export async function setTaskReferenceDate(page: Page): Promise<void> {
   const { referenceDate } = loadTaskManagementSeed();
-
-  await page.addInitScript((dateOnly) => {
-    const fixedNow = new globalThis.Date(`${dateOnly}T12:00:00.000Z`).valueOf();
-    const NativeDate = globalThis.Date;
-
-    class FixedDate extends NativeDate {
-      constructor(...args: ConstructorParameters<DateConstructor>) {
-        if (args.length === 0) {
-          super(fixedNow);
-          return;
-        }
-
-        super(...args);
-      }
-
-      static now() {
-        return fixedNow;
-      }
-    }
-
-    globalThis.Date = FixedDate as DateConstructor;
-  }, referenceDate);
-
-  await page.goto('/');
+  await page.clock.setFixedTime(new Date(`${referenceDate}T12:00:00`));
 }
 
 export function taskCard(page: Page, title: string): Locator {
-  return page.getByRole('listitem').filter({
+  return page.getByRole('list', { name: 'Saved tasks' }).getByRole('listitem').filter({
     has: page.getByRole('heading', { name: title, exact: true }),
   });
 }
@@ -129,21 +105,38 @@ export async function createTaskFromForm(
   page: Page,
   task: Omit<SeedTask, 'id' | 'createdAt'>,
 ): Promise<void> {
-  await fillTaskForm(page, task);
-  await page.getByRole('button', { name: 'Save task' }).click();
+  await submitTaskForm(page, task);
   await expect(taskCard(page, task.title)).toBeVisible();
+}
+
+export async function submitTaskForm(page: Page, task: Omit<SeedTask, 'id' | 'createdAt'>): Promise<void> {
+  await fillTaskForm(page, task);
+  await page.getByRole('button', { name: 'Save task', exact: true }).click();
+}
+
+export async function openTaskList(page: Page, tasks: SeedTask[]): Promise<void> {
+  await page.addInitScript((records) => {
+    window.localStorage.setItem('ptma.tasks.v1', JSON.stringify(records));
+  }, tasks);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Add a task', exact: true })).toBeVisible();
 }
 
 export async function seedScenarioTasks(page: Page, facId: string): Promise<SeedTask[]> {
   const tasks = scenarioTasks(facId);
-
-  await openAppAtReferenceDate(page);
-
-  for (const task of tasks) {
-    await createTaskFromForm(page, task);
-  }
-
+  await openTaskList(page, tasks);
   return tasks;
+}
+
+export function taskMutationControls(card: Locator): Locator {
+  const action = /\b(edit|delete|remove|complete|completed|completion|reopen|change status|toggle status|mark (as )?(active|done)|undo)\b/i;
+  return card.getByRole('button', { name: action })
+    .or(card.getByRole('link', { name: action }))
+    .or(card.getByRole('menuitem', { name: action }))
+    .or(card.getByRole('checkbox'))
+    .or(card.getByRole('switch'))
+    .or(card.getByRole('textbox'))
+    .or(card.getByRole('combobox'));
 }
 
 export async function expectTaskDetails(
@@ -167,6 +160,11 @@ export async function editTask(page: Page, title: string): Promise<void> {
   await taskCard(page, title).getByRole('button', { name: 'Edit task' }).click();
 }
 
+export function filterButton(page: Page, name: 'All' | 'Active' | 'Completed'): Locator {
+  return page.getByRole('group', { name: 'Filter saved tasks' })
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
 export async function chooseFilter(page: Page, name: 'All' | 'Active' | 'Completed'): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).click();
+  await filterButton(page, name).click();
 }

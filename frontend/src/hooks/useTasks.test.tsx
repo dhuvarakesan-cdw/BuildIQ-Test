@@ -15,12 +15,10 @@ const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
 });
 
 describe('useTasks task commands', () => {
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies hook commands create, update, filter, toggle, and delete
-   * tasks while maintaining derived visible tasks and counts.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
+   * Verifies append-only creation respects the selected filter and updates counts.
    */
-  it('manages task state through successful commands', () => {
+  it('appends tasks in both statuses without resetting the selected filter', () => {
     const firstTask = createTaskFixture({
       id: 'task-1',
       title: 'Plan launch',
@@ -64,26 +62,6 @@ describe('useTasks task commands', () => {
     });
 
     act(() => {
-      expect(result.current.startEdit('task-1')).toBe(true);
-    });
-    expect(result.current.editTarget).toMatchObject({ id: 'task-1' });
-
-    act(() => {
-      expect(result.current.updateTask({
-        title: '  Finalize launch plan  ',
-        completed: true,
-      })).toBe(true);
-    });
-
-    expect(result.current.editTarget).toBeNull();
-    expect(result.current.tasks.find((task) => task.id === 'task-1'))
-      .toMatchObject({
-        title: 'Finalize launch plan',
-        completed: true,
-      });
-
-    act(() => {
-      expect(result.current.toggleTaskCompletion('task-1')).toBe(true);
       result.current.setFilter('active');
     });
 
@@ -98,27 +76,33 @@ describe('useTasks task commands', () => {
     });
 
     act(() => {
-      expect(result.current.requestDelete('task-2')).toBe(true);
+      expect(result.current.createTask({ title: 'Send invites', completed: true }))
+        .toBe(true);
     });
-    expect(result.current.pendingDeleteTarget).toMatchObject({ id: 'task-2' });
+
+    const createdCompletedTask = result.current.tasks[3];
+    expect(createdCompletedTask).toMatchObject({ title: 'Send invites', completed: true });
+    expect(result.current.tasks).toEqual([
+      firstTask, completedTask, createdTask, createdCompletedTask,
+    ]);
+    expect(result.current.filter).toBe('active');
+    expect(result.current.visibleTasks).toEqual([firstTask, createdTask]);
+    expect(result.current.counts).toEqual({
+      all: 4,
+      active: 2,
+      completed: 2,
+      overdueActive: 1,
+    });
 
     act(() => {
-      expect(result.current.confirmDelete()).toBe(true);
+      result.current.setFilter('completed');
     });
 
-    expect(result.current.pendingDeleteTarget).toBeNull();
-    expect(result.current.tasks.map((task) => task.id)).not.toContain('task-2');
-    expect(result.current.counts).toMatchObject({
-      all: 2,
-      active: 2,
-      completed: 0,
-    });
+    expect(result.current.visibleTasks).toEqual([completedTask, createdCompletedTask]);
   });
 
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies invalid create and update commands expose validation
-   * errors while leaving the task collection unchanged.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
+   * Verifies blank-title creation leaves saved records unchanged.
    */
   it('keeps task state unchanged when validation fails', () => {
     const existingTask = createTaskFixture({
@@ -136,70 +120,6 @@ describe('useTasks task commands', () => {
     expect(result.current.validationErrors).toEqual({
       title: 'Title is required.',
     });
-    expect(result.current.tasks).toEqual([existingTask]);
-
-    act(() => {
-      expect(result.current.startEdit('task-1')).toBe(true);
-    });
-
-    act(() => {
-      expect(result.current.updateTask({ title: '   ' })).toBe(false);
-    });
-
-    expect(result.current.editTarget).toMatchObject({ id: 'task-1' });
-    expect(result.current.validationErrors).toEqual({
-      title: 'Title is required.',
-    });
-    expect(result.current.tasks).toEqual([existingTask]);
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies cancel commands and missing-target commands are
-   * non-mutating and clear only their related transient state.
-   */
-  it('handles cancel and missing-target commands without mutating tasks', () => {
-    const existingTask = createTaskFixture({
-      id: 'task-1',
-      title: 'Plan launch',
-    });
-    const { result } = renderHook(() => useTasks({
-      initialTasks: [existingTask],
-    }));
-
-    act(() => {
-      expect(result.current.startEdit('missing-task')).toBe(false);
-      expect(result.current.requestDelete('missing-task')).toBe(false);
-      expect(result.current.confirmDelete()).toBe(false);
-      expect(result.current.toggleTaskCompletion('missing-task')).toBe(false);
-    });
-
-    expect(result.current.tasks).toEqual([existingTask]);
-    expect(result.current.editTarget).toBeNull();
-    expect(result.current.pendingDeleteTarget).toBeNull();
-
-    act(() => {
-      expect(result.current.startEdit('task-1')).toBe(true);
-    });
-    act(() => {
-      expect(result.current.updateTask({ title: '   ' })).toBe(false);
-    });
-    act(() => {
-      result.current.cancelEdit();
-    });
-
-    expect(result.current.editTarget).toBeNull();
-    expect(result.current.validationErrors).toEqual({});
-    expect(result.current.tasks).toEqual([existingTask]);
-
-    act(() => {
-      expect(result.current.requestDelete('task-1')).toBe(true);
-    });
-    act(() => {
-      result.current.cancelDelete();
-    });
-
-    expect(result.current.pendingDeleteTarget).toBeNull();
     expect(result.current.tasks).toEqual([existingTask]);
   });
 });

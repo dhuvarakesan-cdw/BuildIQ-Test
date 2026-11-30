@@ -2,10 +2,7 @@ import {
   Task,
   filterTasks,
   isTaskOverdue,
-  mergeTaskUpdate,
-  toggleTaskCompletion,
   validateTaskInput,
-  validateTaskUpdate,
 } from '../task';
 
 const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
@@ -45,30 +42,6 @@ describe('task domain model', () => {
         description: 'Confirm room setup',
         dueDate: '2026-12-02',
       },
-    });
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-001;
-   * AC-001: verifies edit validation rejects updates that would leave the
-   * merged task title empty.
-   */
-  it('validates merged task edits before accepting title changes', () => {
-    const task = createTaskFixture({ title: 'Send notes' });
-
-    expect(validateTaskUpdate(task, { title: '  ' })).toMatchObject({
-      isValid: false,
-      errors: {
-        title: 'Title is required.',
-      },
-    });
-
-    expect(mergeTaskUpdate(task, {
-      title: '  Send revised notes  ',
-      description: '  Include owners  ',
-    })).toMatchObject({
-      title: 'Send revised notes',
-      description: 'Include owners',
     });
   });
 
@@ -114,18 +87,5 @@ describe('task domain model', () => {
       createTaskFixture({ dueDate: '', completed: false }),
       today,
     )).toBe(false);
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-001;
-   * AC-002: verifies completion toggling updates active/completed task
-   * membership without mutating the original task.
-   */
-  it('toggles completion with an immutable task copy', () => {
-    const task = createTaskFixture({ completed: false });
-    const toggledTask = toggleTaskCompletion(task);
-
-    expect(toggledTask).toMatchObject({ completed: true });
-    expect(task).toMatchObject({ completed: false });
   });
 });

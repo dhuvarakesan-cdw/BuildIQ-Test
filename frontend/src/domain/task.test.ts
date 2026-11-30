@@ -3,10 +3,7 @@ import {
   createTask,
   filterTasks,
   isTaskOverdue,
-  mergeTaskUpdate,
-  toggleTaskCompletion,
   validateTaskInput,
-  validateTaskUpdate,
 } from './task';
 
 const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
@@ -72,39 +69,6 @@ describe('task domain rules', () => {
 
   /**
    * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies edit validation evaluates the merged task and preserves
-   * unchanged fields when only partial updates are provided.
-   */
-  it('validates partial updates against the merged task state', () => {
-    const task = createTaskFixture({
-      title: 'Send notes',
-      description: 'Original details',
-      dueDate: '2026-12-01',
-      priority: 'low',
-    });
-
-    expect(validateTaskUpdate(task, { title: '   ' })).toMatchObject({
-      isValid: false,
-      errors: {
-        title: 'Title is required.',
-      },
-    });
-
-    expect(mergeTaskUpdate(task, {
-      title: '  Send revised notes  ',
-      completed: true,
-    })).toEqual({
-      ...task,
-      title: 'Send revised notes',
-      description: 'Original details',
-      dueDate: '2026-12-01',
-      priority: 'low',
-      completed: true,
-    });
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
    * AC-014: verifies all, active, and completed filters return independent
    * task arrays with the expected task membership.
    */
@@ -117,26 +81,6 @@ describe('task domain rules', () => {
     expect(filterTasks(tasks, 'all')).not.toBe(tasks);
     expect(filterTasks(tasks, 'active')).toEqual([activeTask]);
     expect(filterTasks(tasks, 'completed')).toEqual([completedTask]);
-  });
-
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies completion transitions are immutable and move tasks
-   * between active and completed filter results.
-   */
-  it('toggles completion without mutating the original task', () => {
-    const task = createTaskFixture({ completed: false });
-    const completedTask = toggleTaskCompletion(task);
-    const reopenedTask = toggleTaskCompletion(completedTask);
-
-    expect(completedTask).toEqual({
-      ...task,
-      completed: true,
-    });
-    expect(reopenedTask).toEqual(task);
-    expect(task.completed).toBe(false);
-    expect(filterTasks([completedTask], 'completed')).toEqual([completedTask]);
-    expect(filterTasks([completedTask], 'active')).toEqual([]);
   });
 
   /**

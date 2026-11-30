@@ -15,10 +15,7 @@ export default function LocalDataNotice() {
           No backend services, accounts, authentication, analytics, telemetry,
           or cross-device sync are used.
         </li>
-        <li>
-          Saved tasks remain after refresh, and confirmed deletions remain
-          deleted after refresh.
-        </li>
+        <li>Saved tasks remain after refresh.</li>
         <li>
           Tasks are not available from another browser profile or another
           device.

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { Task } from '../../domain/task';
 import TaskList from './TaskList';
@@ -30,9 +30,6 @@ describe('TaskList', () => {
         filter={filter}
         today="2026-11-27"
         tasks={[]}
-        onToggleCompletion={() => undefined}
-        onEdit={() => undefined}
-        onDelete={() => undefined}
       />,
     );
 
@@ -41,16 +38,10 @@ describe('TaskList', () => {
       .not.toBeInTheDocument();
   });
 
-  /**
-   * run_id: 28e480edc100444a9a45357f6e97dcb1; task_id: TASK-006;
-   * AC-014: verifies task cards render no-due-date copy, metadata tags,
-   * accessible action labels, and overdue states.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
+   * Verifies read-only metadata and FAC-008 active-only overdue cues.
    */
-  it('renders task metadata, no-due-date copy, actions, and overdue states', () => {
-    const onToggleCompletion = jest.fn();
-    const onEdit = jest.fn();
-    const onDelete = jest.fn();
-
+  it('renders task metadata, no-due-date copy, and overdue states without mutation controls', () => {
     render(
       <TaskList
         filter="all"
@@ -72,9 +63,6 @@ describe('TaskList', () => {
             title: 'Brainstorm ideas',
           }),
         ]}
-        onToggleCompletion={onToggleCompletion}
-        onEdit={onEdit}
-        onDelete={onDelete}
       />,
     );
 
@@ -88,21 +76,8 @@ describe('TaskList', () => {
     expect(items[1]).toHaveAttribute('data-overdue', 'false');
     expect(items[2]).toHaveClass('task-card-active');
     expect(items[2]).toHaveAttribute('data-overdue', 'false');
-    expect(within(list).getByText('No due date')).toBeInTheDocument();
-    expect(within(list).getByText('Medium')).toBeInTheDocument();
-    expect(within(items[0]).getByRole('button', { name: 'Mark complete' }))
-      .toBeInTheDocument();
-    expect(within(items[0]).getByRole('button', { name: 'Edit task' }))
-      .toBeInTheDocument();
-    expect(within(items[0]).getByRole('button', { name: 'Delete task' }))
-      .toBeInTheDocument();
-
-    fireEvent.click(within(items[0]).getByRole('button', { name: 'Mark complete' }));
-    fireEvent.click(within(items[0]).getByRole('button', { name: 'Edit task' }));
-    fireEvent.click(within(items[0]).getByRole('button', { name: 'Delete task' }));
-
-    expect(onToggleCompletion).toHaveBeenCalledWith('task-1');
-    expect(onEdit).toHaveBeenCalledWith('task-1');
-    expect(onDelete).toHaveBeenCalledWith('task-1');
+    expect(within(items[2]).getByText('No due date')).toBeInTheDocument();
+    expect(within(items[2]).getByText('Medium')).toBeInTheDocument();
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument();
   });
 });

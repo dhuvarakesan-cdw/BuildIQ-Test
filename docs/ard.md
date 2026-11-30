@@ -1,3 +1,5 @@
+> **Baseline excerpt:** The supplied baseline ends mid-line in `ARD-API-001`. This revision updates the supplied text only; the remainder is needed to complete the ARD and verify the storage contract against the create-and-view scope.
+
 # Architecture Requirements Document (ARD)
 
 > Replace all `<PLACEHOLDER>` values. Every material architecture decision or constraint should have a stable ID that feature specifications can reference.
@@ -6,7 +8,7 @@
 
 - **Product/Application:** Personal Task Management Application
 - **Document ID:** ARD-PTMA
-- **Version:** 0.1
+- **Version:** 0.2
 - **Status:** Draft
 - **Architecture Owner:** TBD — see ARC-OQ-001
 - **Contributors:** Product Owner TBD, Engineering Lead TBD
@@ -17,7 +19,7 @@
 
 ## 1. Architecture Summary
 
-The Personal Task Management Application will be a static, browser-only React MVP built with Vite, React, and TypeScript. It will provide personal task creation, editing, deletion with confirmation, completion tracking, filtering, overdue identification, responsive layout, and basic accessible interactions for individual employees.
+The Personal Task Management Application will be a static, browser-only React MVP built with Vite, React, and TypeScript. It will provide personal task creation, read-only task viewing and filtering, overdue identification, responsive layout, and basic accessible interactions for individual employees. Completion status is set at creation and cannot be changed after saving. Saved tasks cannot be edited or deleted in the application.
 
 The architecture intentionally avoids backend services, account management, authentication, synchronization, collaboration, notifications, and analytics. Task state will be managed in the React client and persisted to browser `localStorage` through a dedicated storage adapter. The app will be deployed as static assets to Netlify or Vercel, with the final provider TBD. CI will build, lint, typecheck, test, run accessibility checks, scan dependencies, and generate an SBOM for release artifacts.
 
@@ -25,11 +27,8 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 ## 2. Architecture Drivers
 
-- PRD-FR-001 — Users must be able to create personal tasks with title, description, due date, priority, and completion status.
-- PRD-FR-002 — Users must be able to view tasks in a single list and filter by all, active, and completed.
-- PRD-FR-003 — Users must be able to edit supported task fields while preserving validation behavior.
-- PRD-FR-004 — Users must confirm before a task is deleted.
-- PRD-FR-005 — Users must be able to mark tasks completed or active.
+- PRD-FR-001 — Users must be able to create personal tasks with title, description, due date, priority, and completion status. Completion status can be set only at creation.
+- PRD-FR-002 — Users must be able to view tasks in a single read-only list and filter by all, active, and completed. Saved tasks cannot be edited, deleted, or moved between completion statuses.
 - PRD-FR-006 — Task data must persist locally in browser storage with no backend, login, or authentication.
 - PRD-FR-007 — Active overdue tasks should be visually distinguished.
 - PRD-NFR-001 — Core flows must support labeled controls and keyboard operation.
@@ -54,7 +53,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 ### 4.1 Actors
 
-- Individual Employee — Uses the React app in a browser to create, view, edit, delete, complete, filter, and review personal tasks.
+- Individual Employee — Uses the React app in a browser to create, view, and filter personal tasks.
 - Browser Runtime — Executes the static React application and provides `localStorage` for task persistence.
 - Static Hosting Provider — Serves the compiled application assets over HTTPS.
 - CI/CD System — Builds, tests, scans, packages, and deploys static assets.
@@ -93,15 +92,15 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 #### COMP-002 — Task UI Components
 
-- **Responsibility:** Render task form, task list, filters, task item actions, validation messages, empty states, overdue indicators, and deletion confirmation.
+- **Responsibility:** Render the task creation form, read-only task list, filters, validation messages, empty states, and overdue indicators (PRD-FR-001, PRD-FR-002, PRD-FR-007).
 - **Inputs:** Task view model, filter state, validation results, user events.
-- **Outputs:** Create, edit, delete, complete, and filter commands.
+- **Outputs:** Create and filter commands.
 - **Dependencies:** COMP-003, COMP-004.
 - **Repository Area:** `src/components/`.
 
 #### COMP-003 — Task State Hook
 
-- **Responsibility:** Own client-side task collection state, expose task commands, coordinate validation, filtering, and persistence.
+- **Responsibility:** Own client-side task collection state, expose create and filter commands, and coordinate validation and persistence. Creation appends a task with its selected completion status; no command modifies or removes saved records (PRD-FR-001, PRD-FR-002, PRD-FR-006).
 - **Inputs:** UI commands, persisted task records from COMP-005.
 - **Outputs:** Current tasks, active filter, validation state, persistence writes.
 - **Dependencies:** COMP-004, COMP-005.
@@ -109,7 +108,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 #### COMP-004 — Task Domain Utilities
 
-- **Responsibility:** Define task types, validation rules, filter logic, completion transitions, overdue calculation, and task update semantics.
+- **Responsibility:** Define task types, creation validation rules, filter logic, and overdue calculation using the completion status set at creation.
 - **Inputs:** Task records, current date, user-provided task fields, filter selection.
 - **Outputs:** Validated task objects, filtered task lists, overdue flags, domain errors.
 - **Dependencies:** None.
@@ -117,7 +116,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 #### COMP-005 — Local Storage Adapter
 
-- **Responsibility:** Serialize, deserialize, read, write, and remove task data in browser `localStorage` behind a narrow interface.
+- **Responsibility:** Serialize, deserialize, read, and write task data in browser `localStorage` behind a narrow interface. Writes persist newly created tasks without changing or removing saved records (PRD-FR-002, PRD-FR-006).
 - **Inputs:** Task collection from COMP-003 and browser storage availability.
 - **Outputs:** Persisted task collection or recoverable persistence errors.
 - **Dependencies:** EXT-001.
@@ -137,9 +136,9 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 2. COMP-001 initializes the app and asks COMP-003 to load existing tasks.
 3. COMP-003 calls COMP-005 to read serialized task data from EXT-001.
 4. COMP-005 deserializes stored data and returns task records to COMP-003.
-5. COMP-002 sends create, edit, delete, complete, and filter commands to COMP-003 based on user interaction.
-6. COMP-003 validates and processes task changes through COMP-004.
-7. COMP-003 updates React state and calls COMP-005 to persist changes to EXT-001.
+5. COMP-002 sends create and filter commands to COMP-003 based on user interaction.
+6. COMP-003 uses COMP-004 to validate new tasks and derive the filtered list.
+7. On valid creation, COMP-003 appends the new task to React state and calls COMP-005 to persist the collection to EXT-001. Viewing and filtering do not write to storage.
 8. COMP-002 renders the current filtered task list, validation messages, empty states, and overdue indicators.
 9. No task data is transmitted to backend APIs, analytics services, or external task systems.
 
@@ -148,7 +147,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 ### ARD-DEC-001 — Use a Static Browser-Only React Architecture
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-FR-005, PRD-FR-006, PRD-NFR-003
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-006, PRD-NFR-003
 
 **Decision**
 
@@ -172,7 +171,7 @@ The PRD requires a simple React-based MVP with browser local storage only. A sta
 ### ARD-DEC-002 — Use Vite, React, and TypeScript
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-001, PRD-FR-003, PRD-FR-006, PRD-NFR-001, PRD-NFR-002
+- **Related Requirements:** PRD-FR-001, PRD-FR-006, PRD-NFR-001, PRD-NFR-002
 
 **Decision**
 
@@ -196,7 +195,7 @@ Vite supports fast local development and static builds. TypeScript provides stro
 ### ARD-DEC-003 — Separate UI, State, Domain, and Persistence Concerns
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-FR-005, PRD-FR-007
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-007
 
 **Decision**
 

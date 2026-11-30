@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import LocalDataNotice from './components/privacy/LocalDataNotice';
-import DeleteTaskDialog from './components/tasks/DeleteTaskDialog';
 import TaskForm from './components/tasks/TaskForm';
 import TaskFilters from './components/tasks/TaskFilters';
 import TaskList from './components/tasks/TaskList';
@@ -54,7 +53,6 @@ export default function App() {
     (item) => item.id === activeTarget,
   );
   const currentSectionTitle = activeNavigation?.label ?? 'Today';
-  const pendingDeleteTitle = tasksState.pendingDeleteTarget?.title ?? '';
   const visibleTaskFeedback = tasksState.persistenceError ?? taskFeedback;
 
   const handleCreateTask: typeof tasksState.createTask = (input) => {
@@ -69,79 +67,9 @@ export default function App() {
     return didCreate;
   };
 
-  const handleUpdateTask: typeof tasksState.updateTask = (input) => {
-    const didUpdate = tasksState.updateTask(input);
-    const updatedTitle = input.title?.trim() || tasksState.editTarget?.title;
-
-    setTaskFeedback(
-      didUpdate
-        ? `Task "${updatedTitle}" updated.`
-        : 'Enter a task title before saving changes.',
-    );
-
-    return didUpdate;
-  };
-
-  const handleCancelEdit = (): void => {
-    tasksState.cancelEdit();
-    setTaskFeedback('Task editing canceled.');
-  };
-
   const handleFilterChange: typeof tasksState.setFilter = (filter) => {
     tasksState.setFilter(filter);
     setTaskFeedback(`Showing ${filter} tasks.`);
-  };
-
-  const handleToggleCompletion: typeof tasksState.toggleTaskCompletion = (
-    taskId,
-  ) => {
-    const task = tasksState.tasks.find((savedTask) => savedTask.id === taskId);
-    const didToggle = tasksState.toggleTaskCompletion(taskId);
-
-    if (didToggle && task !== undefined) {
-      setTaskFeedback(
-        task.completed
-          ? `Task "${task.title}" marked active.`
-          : `Task "${task.title}" marked complete.`,
-      );
-    }
-
-    return didToggle;
-  };
-
-  const handleStartEdit: typeof tasksState.startEdit = (taskId) => {
-    const task = tasksState.tasks.find((savedTask) => savedTask.id === taskId);
-    const didStart = tasksState.startEdit(taskId);
-
-    if (didStart && task !== undefined) {
-      setTaskFeedback(`Editing task "${task.title}".`);
-    }
-
-    return didStart;
-  };
-
-  const handleRequestDelete: typeof tasksState.requestDelete = (taskId) => {
-    const task = tasksState.tasks.find((savedTask) => savedTask.id === taskId);
-    const didRequest = tasksState.requestDelete(taskId);
-
-    if (didRequest && task !== undefined) {
-      setTaskFeedback(`Delete confirmation opened for "${task.title}".`);
-    }
-
-    return didRequest;
-  };
-
-  const handleCancelDelete = (): void => {
-    tasksState.cancelDelete();
-    setTaskFeedback('Task deletion canceled.');
-  };
-
-  const handleConfirmDelete = (): void => {
-    const didDelete = tasksState.confirmDelete();
-
-    if (didDelete) {
-      setTaskFeedback(`Task "${pendingDeleteTitle}" deleted.`);
-    }
   };
 
   return (
@@ -216,8 +144,7 @@ export default function App() {
             <p className="section-kicker">{personaLabels[persona]} workspace</p>
             <h2 id="main-heading">{currentSectionTitle}</h2>
             <p className="section-lead">
-              Create, edit, and review local tasks without accounts or a backend
-              service.
+              Create and review local tasks without accounts or a backend service.
             </p>
             <TaskSummary counts={tasksState.counts} />
           </section>
@@ -226,14 +153,11 @@ export default function App() {
 
           <section
             className="content-grid"
-            aria-label="Task editor and saved tasks"
+            aria-label="Task creation and saved tasks"
           >
             <TaskForm
-              editTarget={tasksState.editTarget}
               validationErrors={tasksState.validationErrors}
               onCreateTask={handleCreateTask}
-              onUpdateTask={handleUpdateTask}
-              onCancelEdit={handleCancelEdit}
             />
 
             <article
@@ -254,20 +178,11 @@ export default function App() {
               <TaskList
                 filter={tasksState.filter}
                 tasks={tasksState.visibleTasks}
-                onToggleCompletion={handleToggleCompletion}
-                onEdit={handleStartEdit}
-                onDelete={handleRequestDelete}
               />
             </article>
           </section>
         </main>
       </div>
-
-      <DeleteTaskDialog
-        task={tasksState.pendingDeleteTarget}
-        onCancel={handleCancelDelete}
-        onConfirm={handleConfirmDelete}
-      />
     </div>
   );
 }
