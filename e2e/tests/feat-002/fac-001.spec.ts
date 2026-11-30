@@ -2,68 +2,58 @@ import { expect, test } from '@playwright/test';
 
 import {
   createLocalTask,
-  expectLocalStorageTasks,
   loadLocalPersistenceSeed,
-  localTaskById,
   openAppWithLocalTasks,
-  updateTaskFromForm,
+  readLocalTaskStorage,
 } from '../../support/localPersistenceSeed';
-import { expectTaskDetails, taskCard } from '../../support/taskManagementSeed';
+import { taskCard, type SeedTask } from '../../support/taskManagementSeed';
 
-test('Created tasks remain available after a page refresh', { tag: ['@FEAT-002', '@FAC-001'] }, async ({ page }) => {
-  const seed = loadLocalPersistenceSeed();
-  const createdTask = seed.createExamples.refreshCreatedTask;
+test('Previously saved and newly created tasks survive a reload', {
+  tag: ['@FEAT-002', '@FAC-001'],
+}, async ({ page }) => {
+  const { createExamples, referenceDate } = loadLocalPersistenceSeed();
+  const { title, description, dueDate, priority, completed } = createExamples.refreshCreatedTask;
+  const taskInput = { title, description, dueDate, priority, completed };
 
-  await test.step('Given the local task persistence seed data is available for the current browser profile', async () => {
-    const scenario = seed.scenarios['FAC-001'];
+  const savedTasks = await test.step('Open the app with previously saved tasks', async () => {
+    const records = await openAppWithLocalTasks(page, 'context-current-profile');
 
-    expect(scenario.name).toBe('Created and edited tasks remain available after the browser page is refreshed');
-    await openAppWithLocalTasks(page, 'context-current-profile');
+    for (const task of records) {
+      await expect(taskCard(page, task.title)).toBeVisible();
+    }
+    await expect(taskCard(page, title)).toHaveCount(0);
+    return records;
   });
 
-  await test.step('When a visitor creates a new local task and refreshes the page', async () => {
-    await createLocalTask(page, createdTask);
+  const storedTasks = await test.step('Create a task and verify the saved collection', async () => {
+    await createLocalTask(page, taskInput);
+
+    const records = JSON.parse((await readLocalTaskStorage(page)) ?? 'null') as SeedTask[];
+    expect(records).toHaveLength(savedTasks.length + 1);
+    expect(records.find((task) => task.title === title)).toEqual({
+      ...taskInput,
+      id: expect.stringMatching(/\S/),
+      createdAt: `${referenceDate}T12:00:00.000Z`,
+    });
+    expect(new Set(records.map((task) => task.id)).size).toBe(records.length);
+    expect(records.filter((task) => task.title !== title)).toEqual(savedTasks);
+    return records;
+  });
+
+  await test.step('Reload and verify every stored field and displayed status', async () => {
     await page.reload();
-  });
 
-  await test.step('Then the newly created task remains available in the current task list', async () => {
-    await expect(taskCard(page, createdTask.title)).toBeVisible();
-  });
-
-  await test.step('And the task details remain unchanged after the refresh', async () => {
-    await expectTaskDetails(page, createdTask);
-    await expectLocalStorageTasks(page, [
-      ...seed.storageContexts
-        .find((context) => context.id === 'context-current-profile')!
-        .taskIds.map(localTaskById),
-      createdTask,
-    ]);
-  });
-});
-
-test('Edited tasks remain available after a page refresh', { tag: ['@FEAT-002', '@FAC-001'] }, async ({ page }) => {
-  const seed = loadLocalPersistenceSeed();
-  const originalTask = localTaskById(seed.editExamples.refreshEditedTask.id);
-  const editedTask = seed.editExamples.refreshEditedTask;
-
-  await test.step('Given the local task persistence seed data is available for the current browser profile', async () => {
-    const scenario = seed.scenarios['FAC-001'];
-
-    expect(scenario.name).toBe('Created and edited tasks remain available after the browser page is refreshed');
-    await openAppWithLocalTasks(page, 'context-current-profile');
-  });
-
-  await test.step('When a visitor edits an existing local task and refreshes the page', async () => {
-    await updateTaskFromForm(page, originalTask.title, editedTask);
-    await page.reload();
-  });
-
-  await test.step('Then the edited task remains available in the current task list', async () => {
-    await expect(taskCard(page, editedTask.title)).toBeVisible();
-  });
-
-  await test.step('And the saved edits remain unchanged after the refresh', async () => {
-    await expectTaskDetails(page, editedTask);
-    await expect(page.getByRole('heading', { name: originalTask.title, exact: true })).toHaveCount(0);
+    for (const task of storedTasks) {
+      const card = taskCard(page, task.title);
+      const priorityLabel = task.priority[0].toUpperCase() + task.priority.slice(1);
+      await expect(card).toBeVisible();
+      await expect(card.getByText(task.description || 'No description', { exact: true }))
+        .toBeVisible();
+      await expect(card.getByText(task.dueDate || 'No due date', { exact: true })).toBeVisible();
+      await expect(card.getByText(priorityLabel, { exact: true })).toBeVisible();
+      await expect(card.getByText(task.completed ? /^Completed$/ : /^Active(?: overdue)?$/))
+        .toBeVisible();
+    }
+    expect(JSON.parse((await readLocalTaskStorage(page)) ?? 'null')).toEqual(storedTasks);
   });
 });

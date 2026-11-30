@@ -5,57 +5,85 @@ import {
   addReferenceDate,
   expectLocalStorageTasks,
   expectTaskUnavailable,
-  localTaskById,
+  loadLocalPersistenceSeed,
   openAppWithLocalTasks,
+  readLocalTaskStorage,
 } from '../../support/localPersistenceSeed';
-import { expectTaskDetails } from '../../support/taskManagementSeed';
+import { chooseFilter, filterButton, taskCard } from '../../support/taskManagementSeed';
 
-test('Task data is stored only for the current browser profile', { tag: ['@FEAT-002', '@FAC-005'] }, async ({ page }) => {
-  const currentProfileTasks = [
-    localTaskById('task-local-budget-review'),
-    localTaskById('task-local-library-return'),
-    localTaskById('task-local-archive-receipts'),
-  ];
-  let isolatedPage = page;
+test('Task storage is profile-local and filtering leaves it unchanged', {
+  tag: ['@FEAT-002', '@FAC-005'],
+}, async ({ page }) => {
+  const { storageKey } = loadLocalPersistenceSeed();
+  const tasks = await openAppWithLocalTasks(page, 'context-current-profile');
+  await page.reload();
+  await expectLocalStorageTasks(page, tasks);
 
-  await test.step('Given the local task persistence seed data is available for the current browser profile', async () => {
-    await openAppWithLocalTasks(page, 'context-current-profile');
+  await test.step('Switch filters without writing or changing saved records', async () => {
+    const initialStorage = await readLocalTaskStorage(page);
+    expect(JSON.parse(initialStorage ?? 'null')).toEqual(tasks);
 
-    for (const task of currentProfileTasks) {
-      await expectTaskDetails(page, task);
+    const writes = await page.evaluateHandle((key) => {
+      const operations: string[] = [];
+      const { setItem, removeItem, clear } = Storage.prototype;
+
+      Storage.prototype.setItem = function (entryKey, value) {
+        if (this === globalThis.localStorage && entryKey === key) {
+          operations.push('setItem');
+        }
+        setItem.call(this, entryKey, value);
+      };
+      Storage.prototype.removeItem = function (entryKey) {
+        if (this === globalThis.localStorage && entryKey === key) {
+          operations.push('removeItem');
+        }
+        removeItem.call(this, entryKey);
+      };
+      Storage.prototype.clear = function () {
+        if (this === globalThis.localStorage) {
+          operations.push('clear');
+        }
+        clear.call(this);
+      };
+
+      return operations;
+    }, storageKey);
+
+    for (const filter of ['Active', 'Completed', 'All'] as const) {
+      await chooseFilter(page, filter);
+      await expect(filterButton(page, filter)).toHaveAttribute('aria-pressed', 'true');
+
+      for (const { title, completed } of tasks) {
+        if (filter === 'All' || completed === (filter === 'Completed')) {
+          await expect(taskCard(page, title)).toBeVisible();
+        } else {
+          await expectTaskUnavailable(page, title);
+        }
+      }
+
+      expect(await readLocalTaskStorage(page)).toBe(initialStorage);
+      expect(await writes.jsonValue()).toEqual([]);
     }
   });
 
-  await test.step('When a visitor refreshes the current browser profile and opens an isolated browser profile', async () => {
-    await page.reload();
-
+  await test.step('Verify that a separate browser profile has no task data', async () => {
     const browser = page.context().browser();
-
-    expect(browser).not.toBeNull();
-    const isolatedContext = await browser!.newContext();
-    isolatedPage = await isolatedContext.newPage();
-    await addReferenceDate(isolatedPage);
-    await isolatedPage.goto(APP_URL);
-  });
-
-  await test.step('Then the current browser profile keeps its local tasks', async () => {
-    for (const task of currentProfileTasks) {
-      await expectTaskDetails(page, task);
+    if (!browser) {
+      throw new Error('A browser is required to open an isolated profile');
     }
 
-    await expectLocalStorageTasks(page, currentProfileTasks);
-  });
+    const isolatedContext = await browser.newContext();
+    try {
+      const isolatedPage = await isolatedContext.newPage();
+      await addReferenceDate(isolatedPage);
+      await isolatedPage.goto(APP_URL);
 
-  await test.step('And the isolated browser profile does not receive those tasks', async () => {
-    for (const task of currentProfileTasks) {
-      await expectTaskUnavailable(isolatedPage, task.title);
+      await expect(isolatedPage.getByText('No tasks saved yet.')).toBeVisible();
+      await expectLocalStorageTasks(isolatedPage, []);
+      expect(await readLocalTaskStorage(isolatedPage)).toBeNull();
+      await expectLocalStorageTasks(page, tasks);
+    } finally {
+      await isolatedContext.close();
     }
-
-    await expect(isolatedPage.getByText('No tasks saved yet.')).toBeVisible();
-  });
-
-  await test.step('And each profile uses only its own browser storage', async () => {
-    await expectLocalStorageTasks(page, currentProfileTasks);
-    await expectLocalStorageTasks(isolatedPage, []);
   });
 });
