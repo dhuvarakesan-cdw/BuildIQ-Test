@@ -160,8 +160,8 @@ describe('useTasks persistence', () => {
     }
   });
 
-  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
-   * Verifies viewing, filtering, and invalid creation perform no storage writes.
+  /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
+   * Verifies hydration, invalid creation, and filter-only changes perform no writes.
    */
   it('does not write when viewing, filtering, or submitting an invalid title', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
@@ -174,25 +174,27 @@ describe('useTasks persistence', () => {
     const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
 
     try {
-
       const { result, unmount } = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
-      const originalStoredTasks = readStoredTasks();
+      expect(result.current.visibleTasks).toEqual([existingTask]);
+      expect(setItemSpy).not.toHaveBeenCalled();
 
       act(() => {
         expect(result.current.createTask({ title: '   ' })).toBe(false);
       });
+      expect(setItemSpy).not.toHaveBeenCalled();
+
       act(() => {
         result.current.setFilter('completed');
       });
 
       expect(result.current.tasks).toEqual([existingTask]);
       expect(result.current.visibleTasks).toEqual([]);
-      expect(readStoredTasks()).toEqual(originalStoredTasks);
+      unmount();
+      expect(readStoredTasks()).toEqual([existingTask]);
       expect(setItemSpy).not.toHaveBeenCalled();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
-      unmount();
     } finally {
       setItemSpy.mockRestore();
       restoreNetworkApis();
