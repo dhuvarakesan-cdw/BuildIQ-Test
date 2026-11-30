@@ -10,7 +10,7 @@ export const TASK_STORAGE_PRIVACY = {
   usesTelemetry: false,
 } as const;
 
-type TaskStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type TaskStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 const getBrowserTaskStorage = (): TaskStorage | null => {
   try {
@@ -119,22 +119,6 @@ export const writeTasks = (
       LOCAL_TASK_STORAGE_KEY,
       JSON.stringify(tasks.map((task) => serializeTask(task))),
     );
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const clearTasks = (
-  storage: TaskStorage | null = getBrowserTaskStorage(),
-): boolean => {
-  if (storage === null) {
-    return false;
-  }
-
-  try {
-    storage.removeItem(LOCAL_TASK_STORAGE_KEY);
 
     return true;
   } catch {

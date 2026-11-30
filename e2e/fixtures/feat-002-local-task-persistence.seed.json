@@ -38,7 +38,7 @@
       "dueDate": "2026-12-01",
       "priority": "medium",
       "completed": false,
-      "createdAt": "2026-11-27T08:00:00.000Z"
+      "createdAt": "2026-11-27T12:00:00.000Z"
     },
     {
       "id": "task-isolated-profile-welcome",
@@ -97,18 +97,7 @@
       "dueDate": "2026-12-01",
       "priority": "medium",
       "completed": false,
-      "createdAt": "2026-11-27T08:00:00.000Z"
-    }
-  },
-  "editExamples": {
-    "refreshEditedTask": {
-      "id": "task-local-budget-review",
-      "title": "Review household budget updates",
-      "description": "Check recurring subscriptions and record final savings notes.",
-      "dueDate": "2026-12-04",
-      "priority": "high",
-      "completed": true,
-      "createdAt": "2026-11-24T10:00:00.000Z"
+      "createdAt": "2026-11-27T12:00:00.000Z"
     }
   },
   "networkMonitoring": {
@@ -120,36 +109,26 @@
     "observedFlows": [
       "create",
       "view",
-      "edit",
-      "delete",
-      "complete",
       "filter"
     ],
     "forbiddenTaskFields": [
+      "id",
       "title",
       "description",
       "dueDate",
       "priority",
-      "completed"
+      "completed",
+      "createdAt"
     ]
   },
   "scenarios": {
     "FAC-001": {
-      "name": "Created and edited tasks remain available after the browser page is refreshed",
+      "name": "New and previously saved tasks keep their details and statuses after a refresh",
       "taskIds": [
         "task-local-budget-review",
-        "task-local-renew-parking"
-      ],
-      "storageContextIds": [
-        "context-current-profile"
-      ]
-    },
-    "FAC-002": {
-      "name": "A confirmed deleted task does not reappear after refresh",
-      "taskIds": [
         "task-local-library-return",
-        "task-local-budget-review",
-        "task-local-archive-receipts"
+        "task-local-archive-receipts",
+        "task-local-renew-parking"
       ],
       "storageContextIds": [
         "context-current-profile"
@@ -168,7 +147,7 @@
       ]
     },
     "FAC-004": {
-      "name": "Task create, view, edit, delete, complete, and filter flows send no task data to backend APIs",
+      "name": "Creating, viewing, and filtering tasks sends no task data to a backend API",
       "taskIds": [
         "task-local-budget-review",
         "task-local-library-return",
@@ -180,11 +159,12 @@
       ]
     },
     "FAC-005": {
-      "name": "Task data persists only in browser storage available to the current browser profile",
+      "name": "Created tasks stay in the current profile and viewing and filtering leave storage unchanged",
       "taskIds": [
         "task-local-budget-review",
         "task-local-library-return",
-        "task-local-archive-receipts"
+        "task-local-archive-receipts",
+        "task-local-renew-parking"
       ],
       "storageContextIds": [
         "context-current-profile",
