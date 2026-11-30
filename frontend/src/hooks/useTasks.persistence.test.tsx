@@ -1,8 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { type Task } from '../domain/task';
-import { LOCAL_TASK_STORAGE_KEY } from '../storage/localTaskStorage';
+import { LOCAL_TASK_STORAGE_KEY, writeTasks } from '../storage/localTaskStorage';
 import { useTasks } from './useTasks';
+
+jest.mock('../storage/localTaskStorage', () => {
+  const adapter = jest.requireActual<typeof import('../storage/localTaskStorage')>(
+    '../storage/localTaskStorage',
+  );
+
+  return { ...adapter, writeTasks: jest.fn(adapter.writeTasks) };
+});
+
+const writeTasksSpy = jest.mocked(writeTasks);
 
 const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
   id: 'task-1',
@@ -80,7 +90,8 @@ const expectNoNetworkTransmission = (
 
 describe('useTasks persistence', () => {
   beforeEach(() => {
-    localStorage.clear();
+    localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
+    writeTasksSpy.mockClear();
   });
 
   /**
@@ -107,7 +118,7 @@ describe('useTasks persistence', () => {
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
 
       unmount();
-      localStorage.clear();
+      localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
 
       const isolatedProfile = renderHook(() => useTasks({
         today: '2026-11-27',
@@ -121,23 +132,37 @@ describe('useTasks persistence', () => {
     }
   });
 
-  /** run_id: 7ab53558bb4945d3a58855396447922d; task_id: TASK-001; AC-001:
-   * Verifies a single append keeps every saved field across a remount without clearing storage.
+  /**
+   * run_id: 7ab53558bb4945d3a58855396447922d; task_id: TASK-002;
+   * AC-003: verifies a single append preserves all prior and new fields across a remount.
    */
   it('persists a new task with its selected status across remounts', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
-
-    const existingTask = createTaskFixture({ title: 'Existing task' });
-    writeStoredTasks([existingTask]);
+    const existingTasks = [
+      createTaskFixture({
+        title: 'Review brief',
+        description: 'Check scope',
+        dueDate: '2026-12-01',
+      }),
+      createTaskFixture({
+        id: 'task-2',
+        title: 'Book venue',
+        description: 'Confirm room',
+        dueDate: '2026-11-30',
+        priority: 'low',
+        completed: true,
+        createdAt: '2026-11-26T00:00:00.000Z',
+      }),
+    ];
+    writeStoredTasks(existingTasks);
     const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
-    const removeItemSpy = jest.spyOn(Storage.prototype, 'removeItem');
-    const clearSpy = jest.spyOn(Storage.prototype, 'clear');
 
     try {
-
       const createRender = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
+      expect(createRender.result.current.tasks).toStrictEqual(existingTasks);
+      expect(writeTasksSpy).not.toHaveBeenCalled();
 
       act(() => {
         expect(createRender.result.current.createTask({
@@ -149,9 +174,9 @@ describe('useTasks persistence', () => {
         })).toBe(true);
       });
 
-      const createdTask = createRender.result.current.tasks[1];
+      const createdTask = createRender.result.current.tasks[existingTasks.length];
 
-      expect(createdTask).toEqual({
+      expect(createdTask).toStrictEqual({
         id: expect.any(String),
         title: 'Plan launch',
         description: 'Confirm owners',
@@ -160,27 +185,27 @@ describe('useTasks persistence', () => {
         completed: true,
         createdAt: expect.any(String),
       });
-      const expectedTasks = [existingTask, createdTask];
-      expect(setItemSpy).toHaveBeenCalledWith('ptma.tasks.v1', expect.any(String));
-      expect(readStoredTasks()).toEqual(expectedTasks);
+      const expectedTasks = [...existingTasks, createdTask];
+      expect(createRender.result.current.tasks).toStrictEqual(expectedTasks);
+      expect(writeTasksSpy).toHaveBeenCalledWith(expectedTasks);
+      expect(setItemSpy).toHaveBeenCalledWith(LOCAL_TASK_STORAGE_KEY, expect.any(String));
+      expect(readStoredTasks()).toStrictEqual(expectedTasks);
       createRender.unmount();
 
       const refreshed = renderHook(() => useTasks({ today: '2026-11-27' }));
-      expect(refreshed.result.current.tasks).toEqual(expectedTasks);
+      expect(refreshed.result.current.tasks).toStrictEqual(expectedTasks);
+      expect(writeTasksSpy).toHaveBeenCalledTimes(1);
       expect(setItemSpy).toHaveBeenCalledTimes(1);
-      expect(removeItemSpy).not.toHaveBeenCalled();
-      expect(clearSpy).not.toHaveBeenCalled();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
     } finally {
-      clearSpy.mockRestore();
-      removeItemSpy.mockRestore();
       setItemSpy.mockRestore();
       restoreNetworkApis();
     }
   });
 
-  /** run_id: 7ab53558bb4945d3a58855396447922d; task_id: TASK-001; AC-002:
-   * Verifies hydration, reading, invalid creation, and filtering do not write or transmit tasks.
+  /**
+   * run_id: 7ab53558bb4945d3a58855396447922d; task_id: TASK-002;
+   * AC-003: verifies hydration, filtering, and invalid creation leave saved bytes untouched.
    */
   it('does not write when viewing, filtering, or submitting an invalid title', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
@@ -189,31 +214,37 @@ describe('useTasks persistence', () => {
       title: 'Keep local task',
     });
 
-    writeStoredTasks([existingTask]);
+    const savedValue = JSON.stringify([existingTask], null, 2);
+    localStorage.setItem(LOCAL_TASK_STORAGE_KEY, savedValue);
     const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
     const xhrOpenSpy = jest.spyOn(XMLHttpRequest.prototype, 'open');
+    const expectSavedDataUnchanged = (): void => {
+      expect(writeTasksSpy).not.toHaveBeenCalled();
+      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY)).toBe(savedValue);
+    };
 
     try {
       const { result, unmount } = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
       expect(result.current.visibleTasks).toEqual([existingTask]);
-      expect(setItemSpy).not.toHaveBeenCalled();
-
-      act(() => {
-        expect(result.current.createTask({ title: '   ' })).toBe(false);
-      });
-      expect(setItemSpy).not.toHaveBeenCalled();
+      expectSavedDataUnchanged();
 
       act(() => {
         result.current.setFilter('completed');
       });
-
-      expect(result.current.tasks).toEqual([existingTask]);
       expect(result.current.visibleTasks).toEqual([]);
+      expectSavedDataUnchanged();
+
+      act(() => {
+        expect(result.current.createTask({ title: '   ' })).toBe(false);
+      });
+      expect(result.current.tasks).toEqual([existingTask]);
+      expectSavedDataUnchanged();
+
       unmount();
-      expect(readStoredTasks()).toEqual([existingTask]);
-      expect(setItemSpy).not.toHaveBeenCalled();
+      expectSavedDataUnchanged();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
       expect(xhrOpenSpy).not.toHaveBeenCalled();
     } finally {
