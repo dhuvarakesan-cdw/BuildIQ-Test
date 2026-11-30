@@ -1,8 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { type Task } from '../domain/task';
-import { LOCAL_TASK_STORAGE_KEY } from '../storage/localTaskStorage';
+import { LOCAL_TASK_STORAGE_KEY, writeTasks } from '../storage/localTaskStorage';
 import { useTasks } from './useTasks';
+
+jest.mock('../storage/localTaskStorage', () => {
+  const storage = jest.requireActual<typeof import('../storage/localTaskStorage')>(
+    '../storage/localTaskStorage',
+  );
+
+  return { ...storage, writeTasks: jest.fn(storage.writeTasks) };
+});
+
+const writeTasksSpy = jest.mocked(writeTasks);
 
 const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
   id: 'task-1',
@@ -80,7 +90,8 @@ const expectNoNetworkTransmission = (
 
 describe('useTasks persistence', () => {
   beforeEach(() => {
-    localStorage.clear();
+    localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
+    writeTasksSpy.mockClear();
   });
 
   /**
@@ -107,15 +118,25 @@ describe('useTasks persistence', () => {
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
 
       unmount();
-      localStorage.clear();
 
-      const isolatedProfile = renderHook(() => useTasks({
-        today: '2026-11-27',
-      }));
+      sessionStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
+      const isolatedStorage = jest.spyOn(window, 'localStorage', 'get')
+        .mockReturnValue(sessionStorage);
 
-      expect(isolatedProfile.result.current.tasks).toEqual([]);
+      try {
+        const isolatedProfile = renderHook(() => useTasks({
+          today: '2026-11-27',
+        }));
+
+        expect(isolatedProfile.result.current.tasks).toEqual([]);
+        expect(isolatedProfile.result.current.visibleTasks).toEqual([]);
+        isolatedProfile.unmount();
+      } finally {
+        isolatedStorage.mockRestore();
+      }
+
+      expect(readStoredTasks()).toEqual([storedTask]);
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
-      isolatedProfile.unmount();
     } finally {
       restoreNetworkApis();
     }
@@ -123,19 +144,25 @@ describe('useTasks persistence', () => {
 
   /** run_id: 8f2d1f68611a412ebf892b758b3f4127; task_id: TASK-001; AC-001:
    * Verifies one append retains all fields under the existing key after remount.
+   * run_id: 8f2d1f68611a412ebf892b758b3f4127; task_id: TASK-002; AC-003:
+   * Verifies one creation preserves all prior and new fields and statuses on reload.
    */
   it('persists a new task with its selected status across remounts', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
-    const existingTask = createTaskFixture({ title: 'Existing task' });
+    const existingTask = createTaskFixture({
+      title: 'Existing task',
+      description: 'Keep the original notes',
+      dueDate: '2026-12-01',
+    });
     writeStoredTasks([existingTask]);
     const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
-    const removeItemSpy = jest.spyOn(Storage.prototype, 'removeItem');
-    const clearSpy = jest.spyOn(Storage.prototype, 'clear');
 
     try {
       const createRender = renderHook(() => useTasks({
         today: '2026-11-27',
       }));
+      expect(createRender.result.current.tasks).toEqual([existingTask]);
+      expect(writeTasksSpy).not.toHaveBeenCalled();
 
       act(() => {
         expect(createRender.result.current.createTask({
@@ -163,14 +190,12 @@ describe('useTasks persistence', () => {
 
       const refreshed = renderHook(() => useTasks({ today: '2026-11-27' }));
       expect(refreshed.result.current.tasks).toEqual([existingTask, createdTask]);
+      expect(writeTasksSpy).toHaveBeenCalledTimes(1);
+      expect(writeTasksSpy).toHaveBeenCalledWith([existingTask, createdTask]);
       expect(setItemSpy).toHaveBeenCalledTimes(1);
       expect(setItemSpy).toHaveBeenCalledWith('ptma.tasks.v1', expect.any(String));
-      expect(removeItemSpy).not.toHaveBeenCalled();
-      expect(clearSpy).not.toHaveBeenCalled();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
     } finally {
-      clearSpy.mockRestore();
-      removeItemSpy.mockRestore();
       setItemSpy.mockRestore();
       restoreNetworkApis();
     }
@@ -178,6 +203,8 @@ describe('useTasks persistence', () => {
 
   /** run_id: 8f2d1f68611a412ebf892b758b3f4127; task_id: TASK-001; AC-002:
    * Verifies hydration, reads, filtering, and invalid creation stay local and read-only.
+   * run_id: 8f2d1f68611a412ebf892b758b3f4127; task_id: TASK-002; AC-003:
+   * Verifies hydration, filtering, and invalid creation never write or change saved data.
    */
   it('does not write when viewing, filtering, or submitting an invalid title', () => {
     const { fetchMock, restoreNetworkApis, sendBeaconMock } = mockNetworkApis();
@@ -196,12 +223,8 @@ describe('useTasks persistence', () => {
         today: '2026-11-27',
       }));
       expect(result.current.visibleTasks).toEqual([existingTask]);
-      expect(setItemSpy).not.toHaveBeenCalled();
-
-      act(() => {
-        expect(result.current.createTask({ title: '   ' })).toBe(false);
-      });
-      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(writeTasksSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY)).toBe(storedValue);
 
       act(() => {
         result.current.setFilter('completed');
@@ -209,8 +232,16 @@ describe('useTasks persistence', () => {
 
       expect(result.current.tasks).toEqual([existingTask]);
       expect(result.current.visibleTasks).toEqual([]);
+      expect(writeTasksSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY)).toBe(storedValue);
+
+      act(() => {
+        expect(result.current.createTask({ title: '   ' })).toBe(false);
+      });
+      expect(result.current.tasks).toEqual([existingTask]);
       unmount();
       expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY)).toBe(storedValue);
+      expect(writeTasksSpy).not.toHaveBeenCalled();
       expect(setItemSpy).not.toHaveBeenCalled();
       expectNoNetworkTransmission(fetchMock, sendBeaconMock);
       expect(xhrSendSpy).not.toHaveBeenCalled();
