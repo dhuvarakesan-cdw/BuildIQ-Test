@@ -320,6 +320,16 @@
   margin-bottom: 0;
 }
 
+.task-edit-form {
+  background: var(--color-surface-muted);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+.task-edit-form .form-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
 .form-field {
   display: grid;
   gap: 0.35rem;
@@ -386,7 +396,8 @@
   gap: 0.75rem;
 }
 
-.primary-action {
+.primary-action,
+.secondary-action {
   min-height: 44px;
   max-width: 100%;
   border: 1px solid transparent;
@@ -397,12 +408,30 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
   padding: 0 1rem;
+}
+
+.primary-action {
   background: var(--color-accent);
   color: #ffffff;
 }
 
+.secondary-action {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-accent-strong);
+}
+
+.secondary-action:hover {
+  background: var(--color-surface-muted);
+}
+
+.task-edit-button {
+  justify-self: start;
+}
+
 .task-list-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   align-self: start;
 }
@@ -415,6 +444,7 @@
   color: var(--color-accent-strong);
   font-size: 0.92rem;
   font-weight: 800;
+  overflow-wrap: anywhere;
   padding: 0.7rem 0.8rem;
 }
 
@@ -649,6 +679,7 @@
 .form-field textarea:focus-visible,
 .checkbox-field input:focus-visible,
 .primary-action:focus-visible,
+.secondary-action:focus-visible,
 .main-content:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;

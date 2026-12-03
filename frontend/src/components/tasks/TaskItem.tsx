@@ -3,6 +3,7 @@ import { Task, isTaskOverdue } from '../../domain/task';
 interface TaskItemProps {
   task: Task;
   today?: Date | string;
+  onEdit: (taskId: Task['id'], trigger: HTMLButtonElement) => void;
 }
 
 const priorityLabels: Record<Task['priority'], string> = {
@@ -24,6 +25,7 @@ const formatDueDate = (dueDate: string): string => (
 export default function TaskItem({
   task,
   today,
+  onEdit,
 }: TaskItemProps) {
   const isOverdue = isTaskOverdue(task, today);
   const stateClassName = task.completed
@@ -77,6 +79,15 @@ export default function TaskItem({
           <dd>{statusText}</dd>
         </div>
       </dl>
+
+      <button
+        type="button"
+        className="secondary-action task-edit-button"
+        aria-label={`Edit ${task.title}`}
+        onClick={(event) => onEdit(task.id, event.currentTarget)}
+      >
+        Edit
+      </button>
     </li>
   );
 }

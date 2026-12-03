@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { Task } from '../../domain/task';
 import TaskList from './TaskList';
@@ -30,6 +30,7 @@ describe('TaskList', () => {
         filter={filter}
         today="2026-11-27"
         tasks={[]}
+        onEdit={jest.fn()}
       />,
     );
 
@@ -39,13 +40,15 @@ describe('TaskList', () => {
   });
 
   /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
-   * Verifies read-only metadata and FAC-008 active-only overdue cues.
+   * Verifies task metadata and FAC-008 active-only overdue cues.
    */
-  it('renders task metadata, no-due-date copy, and overdue states without mutation controls', () => {
+  it('renders task metadata, overdue states, and an Edit action for each card', () => {
+    const onEdit = jest.fn();
     render(
       <TaskList
         filter="all"
         today="2026-11-27"
+        onEdit={onEdit}
         tasks={[
           createTaskFixture({
             id: 'task-1',
@@ -78,6 +81,9 @@ describe('TaskList', () => {
     expect(items[2]).toHaveAttribute('data-overdue', 'false');
     expect(within(items[2]).getByText('No due date')).toBeInTheDocument();
     expect(within(items[2]).getByText('Medium')).toBeInTheDocument();
-    expect(within(list).queryByRole('button')).not.toBeInTheDocument();
+    const editButton = within(items[1]).getByRole('button', { name: 'Edit File old receipt' });
+    expect(within(list).getAllByRole('button')).toHaveLength(3);
+    fireEvent.click(editButton);
+    expect(onEdit).toHaveBeenCalledWith('task-2', editButton);
   });
 });
