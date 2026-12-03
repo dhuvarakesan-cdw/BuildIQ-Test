@@ -91,6 +91,32 @@ describe('localTaskStorage', () => {
     expect(readTasks()).toEqual([createTaskFixture()]);
   });
 
+  /** run_id: 31499f42f45f43939f358c1e27a984a2; task_id: TASK-001; AC-001:
+   * Verifies replacement round-trips at the existing key without storing draft or metadata fields.
+   */
+  it('round-trips a replacement and unchanged siblings using only the saved schema', () => {
+    const target = createTaskFixture();
+    const sibling = createTaskFixture({ id: 'task-2', title: 'Send invitations' });
+    expect(writeTasks([target, sibling])).toBe(true);
+    const originalKeys = Object.keys(localStorage).sort();
+    const savedTasks = readTasks();
+    expect(savedTasks).toEqual([target, sibling]);
+
+    const replacement = { ...target, title: 'Book venue', completed: true };
+    const editedTask = {
+      ...replacement,
+      draft: { title: 'Unsaved title' },
+      metadata: { editing: true },
+    };
+    const candidateTasks = savedTasks.map((task) => (task.id === target.id ? editedTask : task));
+
+    expect(writeTasks(candidateTasks)).toBe(true);
+    expect(Object.keys(localStorage).sort()).toEqual(originalKeys);
+    const storedValue = localStorage.getItem('ptma.tasks.v1');
+    expect(JSON.parse(storedValue ?? 'null')).toStrictEqual([replacement, sibling]);
+    expect(readTasks()).toStrictEqual([replacement, sibling]);
+  });
+
   /**
    * run_id: 1490a92254cb4fdaaa8bd2b6c9befd11; task_id: TASK-005;
    * AC-008: verifies missing, invalid, and partially invalid local data returns
