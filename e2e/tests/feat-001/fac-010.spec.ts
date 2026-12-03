@@ -8,7 +8,6 @@ import {
   seedScenarioTasks,
   submitTaskForm,
   taskCard,
-  taskMutationControls,
 } from '../../support/taskManagementSeed';
 
 async function expectUsableLayout(page: Page, title: string): Promise<void> {
@@ -16,15 +15,17 @@ async function expectUsableLayout(page: Page, title: string): Promise<void> {
   const saveButton = page.getByRole('button', { name: 'Save task', exact: true });
   const savedList = page.getByRole('list', { name: 'Saved tasks' });
   const filters = (['All', 'Active', 'Completed'] as const).map((filter) => filterButton(page, filter));
+  const card = taskCard(page, title);
+  const edit = card.getByRole('button', { name: `Edit ${title}`, exact: true });
 
   await expect(titleInput).toBeEditable();
   await expect(saveButton).toBeEnabled();
-  await expect(taskCard(page, title)).toBeVisible();
-  await expect(taskMutationControls(taskCard(page, title))).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(edit).toBeEnabled();
   for (const filter of filters) {
     await expect(filter).toBeEnabled();
   }
-  for (const element of [titleInput, saveButton, savedList, ...filters]) {
+  for (const element of [titleInput, saveButton, savedList, edit, ...filters]) {
     await expect(element).toBeVisible();
     await expect.poll(() => element.evaluate((node) => {
       const { left, right } = node.getBoundingClientRect();
@@ -65,7 +66,7 @@ test('Use task management on desktop and mobile viewports', { tag: ['@FEAT-001',
     await openAtViewport(page, 'Desktop');
   });
 
-  await test.step('When the employee creates a task, views it in the read-only list, and switches filters', async () => {
+  await test.step('When the employee creates a task, views it in the list, and switches filters', async () => {
     await createAndFilter(page);
   });
 
@@ -79,7 +80,7 @@ test('Use task management on desktop and mobile viewports', { tag: ['@FEAT-001',
     return mobile;
   });
 
-  await test.step('When the employee creates a task, views it in the read-only list, and switches filters', async () => {
+  await test.step('When the employee creates a task, views it in the list, and switches filters', async () => {
     await createAndFilter(mobilePage);
   });
 

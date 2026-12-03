@@ -26,4 +26,11 @@ test('Create a task without a due date', { tag: ['@FEAT-001', '@FAC-003'] }, asy
   await test.step('And the saved task clearly shows that no due date is set', async () => {
     await expect(taskCard(page, task.title).getByText('No due date', { exact: true })).toBeVisible();
   });
+
+  await test.step('And opening Edit leaves the due date field blank', async () => {
+    await taskCard(page, task.title)
+      .getByRole('button', { name: `Edit ${task.title}`, exact: true }).click();
+    const editor = page.getByRole('form', { name: 'Edit task', exact: true });
+    await expect(editor.getByLabel('Edit due date', { exact: true })).toHaveValue('');
+  });
 });
