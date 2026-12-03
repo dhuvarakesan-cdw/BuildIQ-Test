@@ -1,4 +1,4 @@
-> **Baseline excerpt:** The supplied baseline ends mid-line in `ARD-API-001`. This revision updates the supplied text only; the remainder is needed to complete the ARD and verify the storage contract against the create-and-view scope.
+> **Baseline excerpt:** The supplied baseline ends mid-line in `ARD-API-001`. This revision updates the supplied text and specifies the edit behavior at the storage boundary. The omitted remainder is needed to verify the exact storage key and record format.
 
 # Architecture Requirements Document (ARD)
 
@@ -8,7 +8,7 @@
 
 - **Product/Application:** Personal Task Management Application
 - **Document ID:** ARD-PTMA
-- **Version:** 0.2
+- **Version:** 0.3
 - **Status:** Draft
 - **Architecture Owner:** TBD — see ARC-OQ-001
 - **Contributors:** Product Owner TBD, Engineering Lead TBD
@@ -19,7 +19,7 @@
 
 ## 1. Architecture Summary
 
-The Personal Task Management Application will be a static, browser-only React MVP built with Vite, React, and TypeScript. It will provide personal task creation, read-only task viewing and filtering, overdue identification, responsive layout, and basic accessible interactions for individual employees. Completion status is set at creation and cannot be changed after saving. Saved tasks cannot be edited or deleted in the application.
+The Personal Task Management Application will be a static, browser-only React MVP built with Vite, React, and TypeScript. It will provide personal task creation, viewing, filtering, editing, overdue identification, responsive layout, and basic accessible interactions for individual employees. The title, description, due date, priority, and completion status of saved active or completed tasks can be edited. Changes take effect only after a successful Save; Cancel discards unsaved changes. Saved tasks cannot be deleted in the application.
 
 The architecture intentionally avoids backend services, account management, authentication, synchronization, collaboration, notifications, and analytics. Task state will be managed in the React client and persisted to browser `localStorage` through a dedicated storage adapter. The app will be deployed as static assets to Netlify or Vercel, with the final provider TBD. CI will build, lint, typecheck, test, run accessibility checks, scan dependencies, and generate an SBOM for release artifacts.
 
@@ -27,13 +27,14 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 ## 2. Architecture Drivers
 
-- PRD-FR-001 — Users must be able to create personal tasks with title, description, due date, priority, and completion status. Completion status can be set only at creation.
-- PRD-FR-002 — Users must be able to view tasks in a single read-only list and filter by all, active, and completed. Saved tasks cannot be edited, deleted, or moved between completion statuses.
-- PRD-FR-006 — Task data must persist locally in browser storage with no backend, login, or authentication.
+- PRD-FR-001 — Users must be able to create personal tasks with title, description, due date, priority, and completion status.
+- PRD-FR-002 — Users must be able to view tasks in a single list and filter by all, active, and completed. Saved tasks cannot be deleted.
+- PRD-FR-006 — Task data must persist locally in browser storage with no backend, login, or authentication. Saved edits must survive a refresh without duplicating the task.
 - PRD-FR-007 — Active overdue tasks should be visually distinguished.
-- PRD-NFR-001 — Core flows must support labeled controls and keyboard operation.
-- PRD-NFR-002 — The app must be usable on desktop and mobile-width browsers without horizontal scrolling.
-- PRD-NFR-003 — Task data must remain in browser local storage and must not be sent to backend services.
+- PRD-FR-008 — Users must be able to edit all five task fields on saved active and completed tasks. Only a successful Save applies changes; Cancel discards the draft.
+- PRD-NFR-001 — Core flows, including editing, must support labeled controls and keyboard operation.
+- PRD-NFR-002 — The app, including edit fields and actions, must be usable on desktop and mobile-width browsers without horizontal scrolling.
+- PRD-NFR-003 — Task data must remain in browser local storage and must not be sent to backend services, including during editing.
 - CON-001 — The MVP is for a small business context and should avoid unnecessary operational complexity.
 - CON-002 — The application must be React-based.
 - CON-003 — The initial release must use browser local storage only, with no backend, user accounts, or authentication.
@@ -53,7 +54,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 ### 4.1 Actors
 
-- Individual Employee — Uses the React app in a browser to create, view, and filter personal tasks.
+- Individual Employee — Uses the React app in a browser to create, view, filter, and edit personal tasks.
 - Browser Runtime — Executes the static React application and provides `localStorage` for task persistence.
 - Static Hosting Provider — Serves the compiled application assets over HTTPS.
 - CI/CD System — Builds, tests, scans, packages, and deploys static assets.
@@ -92,23 +93,23 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 #### COMP-002 — Task UI Components
 
-- **Responsibility:** Render the task creation form, read-only task list, filters, validation messages, empty states, and overdue indicators (PRD-FR-001, PRD-FR-002, PRD-FR-007).
-- **Inputs:** Task view model, filter state, validation results, user events.
-- **Outputs:** Create and filter commands.
+- **Responsibility:** Render the task creation form, task list, filters, validation messages, empty states, and overdue indicators. Provide an Edit action for saved active and completed tasks. Initialize a transient draft from the selected task’s five saved field values and keep draft changes separate from the saved list. Provide labeled edit fields and keyboard-operable Save and Cancel controls usable at desktop and mobile widths without horizontal scrolling. Display validation or persistence errors without discarding the draft (PRD-FR-001, PRD-FR-002, PRD-FR-007, PRD-FR-008, PRD-NFR-001, PRD-NFR-002).
+- **Inputs:** Task view model, filter state, validation results, edit save result, user events.
+- **Outputs:** Create and filter commands, and an update command carrying the selected task identity and draft values on Save. Cancel discards the draft without issuing an update.
 - **Dependencies:** COMP-003, COMP-004.
 - **Repository Area:** `src/components/`.
 
 #### COMP-003 — Task State Hook
 
-- **Responsibility:** Own client-side task collection state, expose create and filter commands, and coordinate validation and persistence. Creation appends a task with its selected completion status; no command modifies or removes saved records (PRD-FR-001, PRD-FR-002, PRD-FR-006).
+- **Responsibility:** Own client-side task collection state, expose create, filter, and update commands, and coordinate validation and persistence. Creation appends a task with its selected completion status. An update targets an existing record by stable task identity, not by title or filtered row position, and replaces that record without changing its identity, appending a duplicate, or changing other records. Publish the edited collection only after persistence succeeds. No command removes saved records (PRD-FR-001, PRD-FR-002, PRD-FR-006, PRD-FR-008).
 - **Inputs:** UI commands, persisted task records from COMP-005.
-- **Outputs:** Current tasks, active filter, validation state, persistence writes.
+- **Outputs:** Current tasks, active filter, validation state, persistence writes, and update success or failure.
 - **Dependencies:** COMP-004, COMP-005.
 - **Repository Area:** `src/hooks/useTasks.ts`.
 
 #### COMP-004 — Task Domain Utilities
 
-- **Responsibility:** Define task types, creation validation rules, filter logic, and overdue calculation using the completion status set at creation.
+- **Responsibility:** Define task types, shared creation and edit validation rules, filter logic, and overdue calculation using the currently saved completion status and due date. Reject an empty title and allow a missing due date, including when an existing date is cleared (PRD-FR-001, PRD-FR-002, PRD-FR-007, PRD-FR-008).
 - **Inputs:** Task records, current date, user-provided task fields, filter selection.
 - **Outputs:** Validated task objects, filtered task lists, overdue flags, domain errors.
 - **Dependencies:** None.
@@ -116,7 +117,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 
 #### COMP-005 — Local Storage Adapter
 
-- **Responsibility:** Serialize, deserialize, read, and write task data in browser `localStorage` behind a narrow interface. Writes persist newly created tasks without changing or removing saved records (PRD-FR-002, PRD-FR-006).
+- **Responsibility:** Serialize, deserialize, read, and write task data in browser `localStorage` behind a narrow interface. Persist the collection after a creation or validated update using the same storage key and record format. Return write failures to the caller; do not persist drafts (PRD-FR-006, PRD-FR-008, PRD-NFR-003).
 - **Inputs:** Task collection from COMP-003 and browser storage availability.
 - **Outputs:** Persisted task collection or recoverable persistence errors.
 - **Dependencies:** EXT-001.
@@ -136,10 +137,10 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 2. COMP-001 initializes the app and asks COMP-003 to load existing tasks.
 3. COMP-003 calls COMP-005 to read serialized task data from EXT-001.
 4. COMP-005 deserializes stored data and returns task records to COMP-003.
-5. COMP-002 sends create and filter commands to COMP-003 based on user interaction.
-6. COMP-003 uses COMP-004 to validate new tasks and derive the filtered list.
-7. On valid creation, COMP-003 appends the new task to React state and calls COMP-005 to persist the collection to EXT-001. Viewing and filtering do not write to storage.
-8. COMP-002 renders the current filtered task list, validation messages, empty states, and overdue indicators.
+5. COMP-002 sends create and filter commands to COMP-003 based on user interaction. When the employee opens an edit, COMP-002 copies the selected task’s saved field values into a draft. Cancel drops the draft without a write; Save submits the draft and task identity to COMP-003.
+6. COMP-003 uses COMP-004 to validate new tasks and edits and to derive the filtered list from saved task values. An invalid edit displays a validation message without changing the task or writing to storage.
+7. On valid creation, COMP-003 appends the new task to React state and calls COMP-005 to persist the collection to EXT-001. For a valid edit, COMP-003 prepares a collection with the targeted record replaced and calls COMP-005 before publishing the updated collection to React state. On write failure, the saved values remain in the list, the edit stays open, and COMP-002 displays an error. Viewing, filtering, and editing a draft do not write to storage.
+8. COMP-002 renders the current filtered task list, validation messages, empty states, and overdue indicators. After a successful edit, it closes the editor and renders the list under the current filter using the updated saved values. A status change moves the task to its new status filter while keeping it under all; changes to due date or status are reflected in the overdue indicator.
 9. No task data is transmitted to backend APIs, analytics services, or external task systems.
 
 ## 7. Architecture Decisions
@@ -147,7 +148,7 @@ Key drivers are the 2-week MVP constraint, small-business operational simplicity
 ### ARD-DEC-001 — Use a Static Browser-Only React Architecture
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-006, PRD-NFR-003
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-006, PRD-FR-008, PRD-NFR-003
 
 **Decision**
 
@@ -195,11 +196,11 @@ Vite supports fast local development and static builds. TypeScript provides stro
 ### ARD-DEC-003 — Separate UI, State, Domain, and Persistence Concerns
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-007
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-007, PRD-FR-008, PRD-NFR-001, PRD-NFR-002
 
 **Decision**
 
-Structure the app with plain React UI components, a task state hook, task domain utilities, and a local storage adapter.
+Structure the app with plain React UI components, a task state hook, task domain utilities, and a local storage adapter. Keep edit drafts in the UI and use the existing hook, domain utilities, and adapter to validate and commit edits only on Save. Derive list membership and overdue indicators from saved values, not draft values.
 
 **Rationale**
 
@@ -209,6 +210,7 @@ This separation keeps the app simple while making validation, filtering, overdue
 
 - Slightly more structure than a single-file prototype.
 - Easier unit and integration testing for the task domain and storage behavior.
+- Edit verification covers prefilled fields, unchanged fields, Cancel, empty-title rejection, clearing the due date, filter changes in both status directions, overdue recalculation, keyboard operation, and desktop and mobile layouts.
 
 **Alternatives Considered**
 
@@ -218,11 +220,11 @@ This separation keeps the app simple while making validation, filtering, overdue
 ### ARD-DEC-004 — Persist Tasks in Browser `localStorage`
 
 - **Status:** Accepted
-- **Related Requirements:** PRD-FR-006, PRD-NFR-003
+- **Related Requirements:** PRD-FR-006, PRD-FR-008, PRD-NFR-003
 
 **Decision**
 
-Persist task data in browser `localStorage` using a dedicated adapter and a stable storage key.
+Persist task data in browser `localStorage` using a dedicated adapter and a stable storage key. Save edits by replacing the targeted task in the collection written through the existing adapter; do not add a separate draft store or change the persisted task fields for editing.
 
 **Rationale**
 
@@ -233,6 +235,7 @@ The PRD explicitly requires browser local storage persistence and prohibits back
 - Data remains local to the browser profile.
 - Users can lose data if browser storage is cleared or unavailable.
 - Storage read/write failures must be handled with user-visible messaging where they affect task persistence.
+- Verify that a refresh shows the updated task exactly once after a successful edit, and that an unsuccessful write does not replace the previously saved values or report success.
 
 **Alternatives Considered**
 
@@ -290,4 +293,5 @@ The PRD emphasizes local data privacy and no backend data transmission. Manual u
 ### ARD-API-001 — Browser Local Task Storage Contract
 
 - **Type:** File
-- **Operation/Topic:** `localStorage[
+- **Operation/Topic:** Read and write the task collection in `localStorage` under the existing stable storage key.
+- **Edit behavior:** COMP-003 passes COMP-005 the complete collection with the selected task replaced and all other tasks unchanged. COMP-005 writes it using the existing record format and returns success or a recoverable error. After success, a read returns the updated task once. Cancelled and invalid edits do not call the write operation. No edit data is sent over the network (PRD-FR-006, PRD-FR-008, PRD-NFR-003).
