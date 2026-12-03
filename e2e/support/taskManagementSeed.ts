@@ -15,9 +15,14 @@ export type SeedTask = {
   createdAt: string;
 };
 
+export type EditChanges = Partial<Pick<SeedTask, 'title' | 'description' | 'dueDate' | 'priority' | 'completed'>>;
+
 type ScenarioSeed = {
   name: string;
   taskIds: string[];
+  editExamples?: Record<string, { taskId: string; changes: EditChanges }>;
+  viewportNames?: string[];
+  writeFailure?: { storageKey: string; errorName: string };
 };
 
 type TaskManagementSeed = {
