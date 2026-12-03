@@ -100,6 +100,22 @@ export const createTask = (
   };
 };
 
+export const replaceTaskFields = (
+  tasks: readonly Task[],
+  taskId: TaskId,
+  fields: NormalizedTaskInput,
+): Task[] | null => {
+  const taskIndex = tasks.findIndex((task) => task.id === taskId);
+
+  if (taskIndex === -1) {
+    return null;
+  }
+
+  const updatedTasks = [...tasks];
+  updatedTasks[taskIndex] = { ...tasks[taskIndex], ...fields };
+  return updatedTasks;
+};
+
 export const filterTasks = (tasks: readonly Task[], filter: TaskFilter): Task[] => {
   if (filter === 'active') {
     return tasks.filter((task) => !task.completed);
