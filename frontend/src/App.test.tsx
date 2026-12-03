@@ -78,6 +78,8 @@ describe('App foundation shell', () => {
 
   /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-002; AC-003:
    * Verifies both initial statuses are saved, displayed, and filterable.
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies newly created tasks can be edited but not deleted.
    */
   it('creates both initial statuses, displays them, and filters them', () => {
     render(<App />);
@@ -120,10 +122,11 @@ describe('App foundation shell', () => {
     expect(within(completedItem).getByText('Completed', { exact: true }))
       .toBeInTheDocument();
 
-    expect(within(taskList).getAllByRole('button')).toHaveLength(2);
-    for (const role of ['link', 'checkbox', 'switch', 'combobox', 'textbox']) {
-      expect(within(taskList).queryByRole(role)).not.toBeInTheDocument();
-    }
+    expect(within(activeItem).getByRole('button', { name: 'Edit Plan launch' })).toBeEnabled();
+    expect(within(completedItem).getByRole('button', { name: 'Edit Finalize launch plan' }))
+      .toBeEnabled();
+    expect(within(taskList).queryByRole('button', { name: /delete|remove/i }))
+      .not.toBeInTheDocument();
 
     const filters = within(screen.getByRole('group', { name: 'Filter saved tasks' }));
     const visibleTaskTitles = () => within(taskList).getAllByRole('heading')
@@ -187,12 +190,12 @@ describe('App foundation shell', () => {
   });
 });
 
-const seedEditableTask = (completed = false) => {
+const seedEditableTask = (completed = false, dueDate = '2099-07-10') => {
   const task: Task = {
     id: 'editable-task',
     title: 'Prepare agenda',
     description: 'Collect discussion topics',
-    dueDate: '2099-07-10',
+    dueDate,
     priority: 'high',
     completed,
     createdAt: '2026-12-01T09:00:00.000Z',
@@ -207,6 +210,8 @@ describe('Saved task editing', () => {
   /**
    * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-002; AC-004:
    * Verifies prefilling for both statuses, discarding the draft, and committing all five fields.
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies Cancel and reopening use saved values, and Save applies all five edits.
    */
   it.each([false, true])('edits a task with initial completed=%s', (completed) => {
     const original = seedEditableTask(completed);
@@ -239,6 +244,7 @@ describe('Saved task editing', () => {
 
     fireEvent.click(editButton);
     const editor = within(findEditForm());
+    expect(editor.getByLabelText('Edit title')).toHaveValue(original.title);
     const changes = {
       title: 'Share agenda',
       description: 'Send to attendees',
@@ -246,7 +252,6 @@ describe('Saved task editing', () => {
       priority: 'low',
       completed: !completed,
     };
-    expect(editor.getByLabelText('Edit title')).toHaveValue(original.title);
     for (const [label, value] of [
       ['Edit title', changes.title],
       ['Edit description', changes.description],
@@ -271,8 +276,48 @@ describe('Saved task editing', () => {
   });
 
   /**
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies clearing the due date preserves untouched fields and updates overdue cues and count.
+   */
+  it('saves an empty due date without changing untouched fields', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 12) });
+    try {
+      const original = seedEditableTask(false, '2026-12-02');
+      render(<App />);
+
+      const list = within(screen.getByRole('list', { name: 'Saved tasks' }));
+      const summary = within(screen.getByLabelText('Task summary'));
+      const overdueTile = () => summary.getByText('Active overdue').closest('div');
+      const editButton = list.getByRole('button', { name: `Edit ${original.title}` });
+      expect(list.getByRole('listitem')).toHaveAttribute('data-overdue', 'true');
+      expect(overdueTile()).toHaveTextContent(/^Active overdue1$/);
+
+      fireEvent.click(editButton);
+      const editor = within(findEditForm());
+      fireEvent.change(editor.getByLabelText('Edit due date'), { target: { value: '' } });
+      expect(list.getByRole('listitem')).toHaveAttribute('data-overdue', 'true');
+      fireEvent.click(editor.getByRole('button', { name: 'Save changes' }));
+
+      expect(screen.queryByRole('form', { name: 'Edit task' })).not.toBeInTheDocument();
+      expect(list.getByRole('heading', { name: original.title })).toBeInTheDocument();
+      expect(list.getByText(original.description)).toBeInTheDocument();
+      expect(list.getByText('High')).toBeInTheDocument();
+      expect(list.getByText('Active', { exact: true })).toBeInTheDocument();
+      expect(list.getByText('No due date')).toBeInTheDocument();
+      expect(list.getByRole('listitem')).toHaveAttribute('data-overdue', 'false');
+      expect(overdueTile()).toHaveTextContent(/^Active overdue0$/);
+      expect(localStorage.getItem(LOCAL_TASK_STORAGE_KEY))
+        .toBe(JSON.stringify([{ ...original, dueDate: '' }]));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  /**
    * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-002; AC-005:
    * Verifies validation and write failures surface an alert without discarding or saving drafts.
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies invalid titles and failed writes do not publish an edited task.
    */
   it('keeps the draft and original task after validation and storage failures', () => {
     const original = seedEditableTask();
@@ -315,11 +360,16 @@ describe('Saved task editing', () => {
   /**
    * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-002; AC-006:
    * Verifies native submit targets and focus restoration when the edited row leaves the filter.
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies both status transitions move the same task between filters and update counts.
    */
-  it('moves focus from Edit to the title and back to the filter when the row leaves', () => {
-    const original = seedEditableTask();
+  it.each([
+    { completed: false, source: 'Active', destination: 'Completed' },
+    { completed: true, source: 'Completed', destination: 'Active' },
+  ])('moves a saved task from $source to $destination', ({ completed, source, destination }) => {
+    const original = seedEditableTask(completed);
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Active 1' }));
+    fireEvent.click(screen.getByRole('button', { name: `${source} 1` }));
     const editButton = screen.getByRole('button', { name: `Edit ${original.title}` });
     editButton.focus();
     fireEvent.click(editButton);
@@ -333,9 +383,15 @@ describe('Saved task editing', () => {
 
     expect(editButton).not.toBeInTheDocument();
     expect(form).not.toBeInTheDocument();
-    const activeFilter = screen.getByRole('button', { name: 'Active 0' });
-    expect(activeFilter).toHaveAttribute('aria-pressed', 'true');
-    expect(activeFilter).toHaveFocus();
-    expect(screen.getByText('No active tasks match this filter.')).toBeInTheDocument();
+    const sourceFilter = screen.getByRole('button', { name: `${source} 0` });
+    expect(sourceFilter).toHaveAttribute('aria-pressed', 'true');
+    expect(sourceFilter).toHaveFocus();
+    expect(screen.getByText(`No ${source.toLowerCase()} tasks match this filter.`))
+      .toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: `${destination} 1` }));
+    const list = within(screen.getByRole('list', { name: 'Saved tasks' }));
+    expect(list.getByRole('heading', { name: original.title })).toBeInTheDocument();
+    expect(list.getByText(destination, { exact: true })).toBeInTheDocument();
   });
 });

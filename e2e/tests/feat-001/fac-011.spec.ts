@@ -1,46 +1,39 @@
 import { expect, test } from '@playwright/test';
 
-import { seedScenarioTasks, taskCard, taskMutationControls } from '../../support/taskManagementSeed';
+import { seedScenarioTasks, taskCard } from '../../support/taskManagementSeed';
 
-test('Saved active and completed tasks are read-only', { tag: ['@FEAT-001', '@FAC-011'] }, async ({ page }) => {
+test('Saved active and completed tasks can be edited but not deleted', { tag: ['@FEAT-001', '@FAC-011'] }, async ({ page }) => {
   const tasks = await test.step('Given an employee has a saved active task and a saved completed task', async () => {
     return seedScenarioTasks(page, 'FAC-011');
   });
-  const cards = tasks.map((task) => taskCard(page, task.title));
-  const savedList = page.getByRole('list', { name: 'Saved tasks' });
-  const focusedAction = taskMutationControls(savedList).and(page.locator(':focus'));
-  let mutationReached = false;
-  let focusCycleCompleted = false;
+  expect(tasks.map((task) => task.completed).sort()).toEqual([false, true]);
+  const editor = page.getByRole('form', { name: 'Edit task', exact: true });
+  const deleteAction = /\b(delete|remove)\b/i;
 
-  await test.step('When the employee views both saved tasks and navigates the page using the keyboard', async () => {
-    for (const card of cards) {
+  for (const task of tasks) {
+    await test.step(`Edit prefills the saved ${task.completed ? 'completed' : 'active'} task`, async () => {
+      const card = taskCard(page, task.title);
       await expect(card).toBeVisible();
-    }
+      const edit = card.getByRole('button', { name: `Edit ${task.title}`, exact: true });
+      await expect(edit).toBeVisible();
+      await expect(edit).toBeEnabled();
+      await edit.press('Enter');
 
-    await page.keyboard.press('Tab');
-    const firstFocus = await page.evaluateHandle(() => document.activeElement);
-    try {
-      for (let tabs = 0; tabs < 50; tabs += 1) {
-        mutationReached ||= (await focusedAction.count()) > 0;
-        await page.keyboard.press('Tab');
-        focusCycleCompleted = await firstFocus.evaluate((element) => element === document.activeElement);
-        if (focusCycleCompleted) {
-          break;
-        }
+      await expect(editor.getByLabel('Edit title', { exact: true })).toHaveValue(task.title);
+      await expect(editor.getByLabel('Edit description', { exact: true }))
+        .toHaveValue(task.description);
+      await expect(editor.getByLabel('Edit due date', { exact: true })).toHaveValue(task.dueDate);
+      await expect(editor.getByLabel('Edit priority', { exact: true })).toHaveValue(task.priority);
+      await expect(editor.getByLabel('Edit completed', { exact: true }))
+        .toBeChecked({ checked: task.completed });
+
+      for (const scope of [card, editor]) {
+        await expect(scope.getByRole('button', { name: deleteAction })
+          .or(scope.getByRole('link', { name: deleteAction }))
+          .or(scope.getByRole('menuitem', { name: deleteAction }))).toHaveCount(0);
       }
-    } finally {
-      await firstFocus.dispose();
-    }
-  });
-
-  await test.step('Then neither task shows a control to edit, delete, or change its completion status', async () => {
-    for (const card of cards) {
-      await expect(taskMutationControls(card)).toHaveCount(0);
-    }
-  });
-
-  await test.step('And keyboard navigation does not reach any such control for either task', async () => {
-    expect(focusCycleCompleted).toBe(true);
-    expect(mutationReached).toBe(false);
-  });
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(editor).toHaveCount(0);
+    });
+  }
 });
