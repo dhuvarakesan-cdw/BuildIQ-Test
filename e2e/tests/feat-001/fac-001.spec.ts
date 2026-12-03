@@ -6,7 +6,6 @@ import {
   seedScenarioTasks,
   submitTaskForm,
   taskCard,
-  taskMutationControls,
 } from '../../support/taskManagementSeed';
 
 test('Create a task with every supported detail', { tag: ['@FEAT-001', '@FAC-001'] }, async ({ page }) => {
@@ -20,8 +19,11 @@ test('Create a task with every supported detail', { tag: ['@FEAT-001', '@FAC-001
     await submitTaskForm(page, task);
   });
 
-  await test.step('Then the read-only task list shows the saved task with all those details', async () => {
+  await test.step('Then the task list shows the saved task with all those details', async () => {
     await expectTaskDetails(page, task);
-    await expect(taskMutationControls(taskCard(page, task.title))).toHaveCount(0);
+    const edit = taskCard(page, task.title)
+      .getByRole('button', { name: `Edit ${task.title}`, exact: true });
+    await expect(edit).toBeVisible();
+    await expect(edit).toBeEnabled();
   });
 });

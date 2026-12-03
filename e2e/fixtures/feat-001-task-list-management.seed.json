@@ -141,7 +141,7 @@
       ]
     },
     "FAC-011": {
-      "name": "Saved active and completed tasks are read-only",
+      "name": "Edit saved active and completed tasks without a Delete option",
       "taskIds": [
         "task-active-design-review",
         "task-completed-invoice"
@@ -153,6 +153,150 @@
         "task-no-due-date",
         "task-completed-past-due-report"
       ]
+    },
+    "FAC-013": {
+      "name": "Save changes to an existing task without adding a copy",
+      "taskIds": [
+        "task-active-design-review",
+        "task-completed-invoice"
+      ],
+      "editExamples": {
+        "saveChanges": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "title": "Review revised design proposal",
+            "priority": "high"
+          }
+        },
+        "clearDueDate": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "dueDate": ""
+          }
+        }
+      }
+    },
+    "FAC-014": {
+      "name": "Cancel edits and reopen the saved task",
+      "taskIds": [
+        "task-active-design-review"
+      ],
+      "editExamples": {
+        "discardChanges": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "title": "Review dashboard navigation",
+            "description": "Focus the review on navigation and page structure.",
+            "dueDate": "2026-12-09"
+          }
+        }
+      }
+    },
+    "FAC-015": {
+      "name": "Keep the edit draft when the title is empty",
+      "taskIds": [
+        "task-active-design-review"
+      ],
+      "editExamples": {
+        "emptyTitle": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "title": "",
+            "description": "Compare the revised dashboard layout with the original."
+          }
+        }
+      }
+    },
+    "FAC-016": {
+      "name": "Move a task between status filters when an edit is saved",
+      "taskIds": [
+        "task-active-design-review",
+        "task-completed-invoice"
+      ],
+      "editExamples": {
+        "completeTask": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "completed": true
+          }
+        },
+        "reopenTask": {
+          "taskId": "task-completed-invoice",
+          "changes": {
+            "completed": false
+          }
+        }
+      }
+    },
+    "FAC-017": {
+      "name": "Recalculate overdue cues only when edits are saved",
+      "taskIds": [
+        "task-overdue-renewal",
+        "task-completed-past-due-report"
+      ],
+      "editExamples": {
+        "completeOverdueTask": {
+          "taskId": "task-overdue-renewal",
+          "changes": {
+            "completed": true
+          }
+        },
+        "clearOverdueDate": {
+          "taskId": "task-overdue-renewal",
+          "changes": {
+            "dueDate": ""
+          }
+        },
+        "reopenPastDueTask": {
+          "taskId": "task-completed-past-due-report",
+          "changes": {
+            "completed": false
+          }
+        }
+      }
+    },
+    "FAC-018": {
+      "name": "Use the editor with a keyboard on desktop and mobile",
+      "taskIds": [
+        "task-active-design-review"
+      ],
+      "viewportNames": [
+        "Desktop",
+        "Mobile"
+      ],
+      "editExamples": {
+        "saveWithKeyboard": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "priority": "high"
+          }
+        },
+        "cancelWithKeyboard": {
+          "taskId": "task-active-design-review",
+          "changes": {
+            "priority": "low"
+          }
+        }
+      }
+    },
+    "FAC-019": {
+      "name": "Keep the draft and saved task when a local write fails",
+      "taskIds": [
+        "task-completed-invoice"
+      ],
+      "editExamples": {
+        "rejectEditWrite": {
+          "taskId": "task-completed-invoice",
+          "changes": {
+            "title": "Send corrected vendor invoice",
+            "description": "Include the corrected purchase order with the signed invoice."
+          }
+        }
+      },
+      "writeFailure": {
+        "storageKey": "ptma.tasks.v1",
+        "errorName": "QuotaExceededError"
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { Task } from '../../domain/task';
+import type { Task } from '../../domain/task';
 import TaskList from './TaskList';
 
 const createTaskFixture = (overrides: Partial<Task> = {}): Task => ({
@@ -30,6 +30,7 @@ describe('TaskList', () => {
         filter={filter}
         today="2026-11-27"
         tasks={[]}
+        onEdit={jest.fn()}
       />,
     );
 
@@ -39,30 +40,35 @@ describe('TaskList', () => {
   });
 
   /** run_id: da365a4b8ebf4bd9a0e6bc148b2e8ef2; task_id: TASK-001; AC-002:
-   * Verifies read-only metadata and FAC-008 active-only overdue cues.
+   * Verifies task metadata and FAC-008 active-only overdue cues.
+   * run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-003; AC-007:
+   * Verifies Edit passes each card's identity and no Delete action is offered.
    */
-  it('renders task metadata, no-due-date copy, and overdue states without mutation controls', () => {
+  it('renders task metadata, overdue states, and an Edit action for each card', () => {
+    const onEdit = jest.fn();
+    const tasks = [
+      createTaskFixture({
+        id: 'task-1',
+        title: 'Renew permit',
+        dueDate: '2026-11-26',
+      }),
+      createTaskFixture({
+        id: 'task-2',
+        title: 'File old receipt',
+        completed: true,
+        dueDate: '2026-11-25',
+      }),
+      createTaskFixture({
+        id: 'task-3',
+        title: 'Brainstorm ideas',
+      }),
+    ];
     render(
       <TaskList
         filter="all"
         today="2026-11-27"
-        tasks={[
-          createTaskFixture({
-            id: 'task-1',
-            title: 'Renew permit',
-            dueDate: '2026-11-26',
-          }),
-          createTaskFixture({
-            id: 'task-2',
-            title: 'File old receipt',
-            completed: true,
-            dueDate: '2026-11-25',
-          }),
-          createTaskFixture({
-            id: 'task-3',
-            title: 'Brainstorm ideas',
-          }),
-        ]}
+        onEdit={onEdit}
+        tasks={tasks}
       />,
     );
 
@@ -78,6 +84,12 @@ describe('TaskList', () => {
     expect(items[2]).toHaveAttribute('data-overdue', 'false');
     expect(within(items[2]).getByText('No due date')).toBeInTheDocument();
     expect(within(items[2]).getByText('Medium')).toBeInTheDocument();
-    expect(within(list).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /delete|remove/i }))
+      .not.toBeInTheDocument();
+    tasks.forEach((task, index) => {
+      const editButton = within(items[index]).getByRole('button', { name: `Edit ${task.title}` });
+      fireEvent.click(editButton);
+      expect(onEdit).toHaveBeenNthCalledWith(index + 1, task.id, editButton);
+    });
   });
 });

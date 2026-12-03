@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import LocalDataNotice from './components/privacy/LocalDataNotice';
-import TaskForm from './components/tasks/TaskForm';
+import TaskEditForm from './components/tasks/TaskEditForm';
 import TaskFilters from './components/tasks/TaskFilters';
+import TaskForm from './components/tasks/TaskForm';
 import TaskList from './components/tasks/TaskList';
 import TaskSummary from './components/tasks/TaskSummary';
+import type { TaskId } from './domain/task';
 import { useTasks } from './hooks/useTasks';
 
 type NavigationTarget = 'today' | 'tasks' | 'localData';
@@ -48,12 +50,34 @@ export default function App() {
   const [taskFeedback, setTaskFeedback] = useState(
     'Task workspace ready for keyboard use.',
   );
+  const [editingTaskId, setEditingTaskId] = useState<TaskId | null>(null);
+  const editTriggerRef = useRef<HTMLButtonElement>(null);
+  const taskListPanelRef = useRef<HTMLElement>(null);
   const tasksState = useTasks();
+  const editingTask = tasksState.tasks.find((task) => task.id === editingTaskId);
   const activeNavigation = navigationItems.find(
     (item) => item.id === activeTarget,
   );
   const currentSectionTitle = activeNavigation?.label ?? 'Today';
   const visibleTaskFeedback = tasksState.persistenceError ?? taskFeedback;
+
+  useLayoutEffect(() => {
+    const trigger = editTriggerRef.current;
+
+    if (editingTaskId !== null || trigger === null) {
+      return;
+    }
+
+    if (trigger.isConnected) {
+      trigger.focus();
+    } else {
+      taskListPanelRef.current
+        ?.querySelector<HTMLButtonElement>('.filter-button[aria-pressed="true"]')
+        ?.focus();
+    }
+
+    editTriggerRef.current = null;
+  }, [editingTaskId]);
 
   const handleCreateTask: typeof tasksState.createTask = (input) => {
     const didCreate = tasksState.createTask(input);
@@ -70,6 +94,28 @@ export default function App() {
   const handleFilterChange: typeof tasksState.setFilter = (filter) => {
     tasksState.setFilter(filter);
     setTaskFeedback(`Showing ${filter} tasks.`);
+  };
+
+  const handleEditTask = (taskId: TaskId, trigger: HTMLButtonElement) => {
+    editTriggerRef.current = trigger;
+    setEditingTaskId(taskId);
+    setTaskFeedback('Editing task.');
+  };
+
+  const handleSaveEdit: typeof tasksState.updateTask = (taskId, input) => {
+    const result = tasksState.updateTask(taskId, input);
+
+    if (result.ok) {
+      setEditingTaskId(null);
+      setTaskFeedback(`Changes to "${input.title.trim()}" saved.`);
+    }
+
+    return result;
+  };
+
+  const handleCancelEdit = () => {
+    setEditingTaskId(null);
+    setTaskFeedback('Task edit canceled.');
   };
 
   return (
@@ -144,7 +190,7 @@ export default function App() {
             <p className="section-kicker">{personaLabels[persona]} workspace</p>
             <h2 id="main-heading">{currentSectionTitle}</h2>
             <p className="section-lead">
-              Create and review local tasks without accounts or a backend service.
+              Create, review, and edit local tasks without accounts or a backend service.
             </p>
             <TaskSummary counts={tasksState.counts} />
           </section>
@@ -161,6 +207,7 @@ export default function App() {
             />
 
             <article
+              ref={taskListPanelRef}
               className="task-list-panel"
               aria-labelledby="task-list-heading"
             >
@@ -175,9 +222,18 @@ export default function App() {
                 visibleCount={tasksState.visibleTasks.length}
                 onFilterChange={handleFilterChange}
               />
+              {editingTask && (
+                <TaskEditForm
+                  key={editingTask.id}
+                  task={editingTask}
+                  onSave={handleSaveEdit}
+                  onCancel={handleCancelEdit}
+                />
+              )}
               <TaskList
                 filter={tasksState.filter}
                 tasks={tasksState.visibleTasks}
+                onEdit={handleEditTask}
               />
             </article>
           </section>

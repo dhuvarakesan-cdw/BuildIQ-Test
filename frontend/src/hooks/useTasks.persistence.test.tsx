@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
 
 import { type Task } from '../domain/task';
 import { LOCAL_TASK_STORAGE_KEY, writeTasks } from '../storage/localTaskStorage';
@@ -92,6 +93,117 @@ describe('useTasks persistence', () => {
   beforeEach(() => {
     localStorage.removeItem(LOCAL_TASK_STORAGE_KEY);
     writeTasksSpy.mockClear();
+  });
+
+  /** run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-001; AC-001:
+   * Verifies an edit normalizes fields and replaces only the matching ID in place.
+   */
+  it('edits the selected ID without replacing other tasks with the same title', () => {
+    const firstTask = createTaskFixture({ completed: true });
+    const target = createTaskFixture({ id: 'task-2' });
+    const lastTask = createTaskFixture({ id: 'task-3' });
+    writeStoredTasks([firstTask, target, lastTask]);
+    const { result } = renderHook(() => useTasks());
+
+    act(() => result.current.setFilter('active'));
+    const [unchangedFirst, , unchangedLast] = result.current.tasks;
+
+    act(() => {
+      expect(result.current.updateTask(target.id, {
+        title: '  Book venue  ',
+        description: '  Main hall  ',
+        dueDate: '',
+        priority: 'high',
+        completed: true,
+      })).toEqual({ ok: true });
+    });
+
+    const updatedTasks = [firstTask, {
+      ...target,
+      title: 'Book venue',
+      description: 'Main hall',
+      dueDate: '',
+      priority: 'high',
+      completed: true,
+    }, lastTask];
+    expect(result.current.tasks).toEqual(updatedTasks);
+    expect(result.current.tasks[0]).toBe(unchangedFirst);
+    expect(result.current.tasks[2]).toBe(unchangedLast);
+    expect(readStoredTasks()).toEqual(updatedTasks);
+  });
+
+  /** run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-001; AC-002:
+   * Verifies invalid and missing edits skip storage, and a failed write is not published.
+   */
+  it('writes once per valid edit and only commits on storage success', () => {
+    const task = createTaskFixture();
+    writeStoredTasks([task]);
+    const { result } = renderHook(() => useTasks(), { wrapper: StrictMode });
+    const committedTasks = result.current.tasks;
+    const draft = { ...task, title: 'Updated title' };
+
+    act(() => {
+      expect(result.current.updateTask(task.id, { ...draft, title: '  ' })).toEqual({
+        ok: false,
+        reason: 'validation',
+        errors: { title: 'Title is required.' },
+      });
+      expect(result.current.updateTask('missing-id', draft)).toMatchObject({
+        ok: false,
+        reason: 'not-found',
+      });
+    });
+    expect(writeTasksSpy).not.toHaveBeenCalled();
+    expect(result.current.tasks).toBe(committedTasks);
+
+    writeTasksSpy.mockReturnValueOnce(false);
+    act(() => {
+      expect(result.current.updateTask(task.id, draft)).toMatchObject({
+        ok: false,
+        reason: 'persistence',
+        error: expect.any(String),
+      });
+    });
+    expect(writeTasksSpy).toHaveBeenCalledTimes(1);
+    expect(writeTasksSpy).toHaveBeenLastCalledWith([draft]);
+    expect(result.current.tasks).toBe(committedTasks);
+    expect(readStoredTasks()).toEqual([task]);
+
+    writeTasksSpy.mockClear();
+    act(() => {
+      expect(result.current.updateTask(task.id, draft)).toEqual({ ok: true });
+    });
+    expect(writeTasksSpy).toHaveBeenCalledTimes(1);
+    expect(result.current.tasks).toEqual([draft]);
+    expect(readStoredTasks()).toEqual([draft]);
+  });
+
+  /** run_id: 65169f38966a49788304ba794e4da00c; task_id: TASK-001; AC-003:
+   * Verifies committed status and due-date edits update filtered results and overdue counts.
+   */
+  it('recomputes filter membership and overdue counts without resetting the filter', () => {
+    const task = createTaskFixture({ completed: true });
+    writeStoredTasks([task]);
+    const { result } = renderHook(() => useTasks({ today: '2026-11-27' }));
+    act(() => result.current.setFilter('active'));
+    expect(result.current.visibleTasks).toEqual([]);
+    expect(result.current.counts).toEqual({ all: 1, active: 0, completed: 1, overdueActive: 0 });
+
+    const reopened = { ...task, completed: false, dueDate: '2026-11-26' };
+    act(() => {
+      expect(result.current.updateTask(task.id, reopened)).toEqual({ ok: true });
+    });
+    expect(result.current.filter).toBe('active');
+    expect(result.current.visibleTasks).toEqual([reopened]);
+    expect(result.current.counts).toEqual({ all: 1, active: 1, completed: 0, overdueActive: 1 });
+
+    const rescheduled = { ...reopened, dueDate: '2026-11-27' };
+    act(() => {
+      expect(result.current.updateTask(task.id, rescheduled)).toEqual({ ok: true });
+    });
+    expect(result.current.filter).toBe('active');
+    expect(result.current.visibleTasks).toEqual([rescheduled]);
+    expect(result.current.counts.overdueActive).toBe(0);
   });
 
   /**

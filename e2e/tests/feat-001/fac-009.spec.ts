@@ -7,7 +7,6 @@ import {
   loadTaskManagementSeed,
   seedScenarioTasks,
   taskCard,
-  taskMutationControls,
 } from '../../support/taskManagementSeed';
 
 async function tabTo(page: Page, control: Locator): Promise<void> {
@@ -52,9 +51,8 @@ test('Create, view, and filter tasks using only the keyboard', { tag: ['@FEAT-00
     await page.keyboard.press('Enter');
   });
 
-  await test.step('Then the saved task and its details are visible in the read-only list', async () => {
+  await test.step('Then the saved task and its details are visible in the list', async () => {
     await expectTaskDetails(page, task);
-    await expect(taskMutationControls(taskCard(page, task.title))).toHaveCount(0);
   });
 
   await test.step('When the employee submits the form again without a title using the keyboard', async () => {
