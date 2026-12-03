@@ -109,8 +109,15 @@
     "observedFlows": [
       "create",
       "view",
-      "filter"
+      "filter",
+      "edit"
     ],
+    "observedRequestParts": [
+      "path",
+      "query",
+      "body"
+    ],
+    "expectedTaskDataRequests": [],
     "forbiddenTaskFields": [
       "id",
       "title",
@@ -147,7 +154,7 @@
       ]
     },
     "FAC-004": {
-      "name": "Creating, viewing, and filtering tasks sends no task data to a backend API",
+      "name": "Creating, viewing, filtering, and editing tasks keeps task data in the browser",
       "taskIds": [
         "task-local-budget-review",
         "task-local-library-return",
@@ -156,7 +163,30 @@
       ],
       "storageContextIds": [
         "context-current-profile"
-      ]
+      ],
+      "editTaskId": "task-local-budget-review",
+      "editInputs": {
+        "canceledDraft": {
+          "title": "Privacy canary: canceled title",
+          "description": "Privacy canary: canceled description"
+        },
+        "rejectedDraft": {
+          "title": "Privacy canary: rejected title",
+          "description": "Privacy canary: rejected description"
+        },
+        "savedDraft": {
+          "title": "Privacy canary: saved title",
+          "description": "Privacy canary: saved description"
+        }
+      },
+      "storageFailure": {
+        "storageType": "localStorage",
+        "storageKey": "ptma.tasks.v1",
+        "operation": "setItem",
+        "afterSeeding": true,
+        "failedWriteCount": 1,
+        "errorName": "QuotaExceededError"
+      }
     },
     "FAC-005": {
       "name": "Created tasks stay in the current profile and viewing and filtering leave storage unchanged",
@@ -169,6 +199,97 @@
       "storageContextIds": [
         "context-current-profile",
         "context-isolated-empty-profile"
+      ]
+    },
+    "FAC-006": {
+      "name": "A saved edit survives a refresh without creating a copy",
+      "taskIds": [
+        "task-local-budget-review",
+        "task-local-library-return",
+        "task-local-archive-receipts"
+      ],
+      "storageContextIds": [
+        "context-current-profile"
+      ],
+      "editTaskId": "task-local-budget-review",
+      "editInput": {
+        "title": "Reconcile household budget",
+        "description": "Record subscription changes and confirm the savings total.",
+        "dueDate": "2026-12-08",
+        "priority": "low",
+        "completed": true
+      },
+      "expectedPersistedTask": {
+        "id": "task-local-budget-review",
+        "title": "Reconcile household budget",
+        "description": "Record subscription changes and confirm the savings total.",
+        "dueDate": "2026-12-08",
+        "priority": "low",
+        "completed": true,
+        "createdAt": "2026-11-24T10:00:00.000Z"
+      },
+      "expectedUnchangedTaskIds": [
+        "task-local-library-return",
+        "task-local-archive-receipts"
+      ]
+    },
+    "FAC-007": {
+      "name": "Draft changes, an invalid save, and cancellation leave saved tasks alone",
+      "taskIds": [
+        "task-local-budget-review",
+        "task-local-library-return",
+        "task-local-archive-receipts"
+      ],
+      "storageContextIds": [
+        "context-current-profile"
+      ],
+      "editTaskId": "task-local-library-return",
+      "editInput": {
+        "title": "Draft a new library return plan",
+        "description": "Leave the books at the downtown branch instead."
+      },
+      "invalidSaveInput": {
+        "title": ""
+      },
+      "expectedValidationError": "Title is required.",
+      "expectedStorageWrites": [],
+      "expectedUnchangedTaskIds": [
+        "task-local-budget-review",
+        "task-local-library-return",
+        "task-local-archive-receipts"
+      ]
+    },
+    "FAC-008": {
+      "name": "A failed edit save leaves the previous values available after refresh",
+      "taskIds": [
+        "task-local-budget-review",
+        "task-local-library-return",
+        "task-local-archive-receipts"
+      ],
+      "storageContextIds": [
+        "context-current-profile"
+      ],
+      "editTaskId": "task-local-archive-receipts",
+      "editInput": {
+        "title": "Organize receipts by month",
+        "description": "Move the scanned receipts into monthly folders.",
+        "dueDate": "2026-12-16",
+        "priority": "high",
+        "completed": false
+      },
+      "storageFailure": {
+        "storageType": "localStorage",
+        "storageKey": "ptma.tasks.v1",
+        "operation": "setItem",
+        "afterSeeding": true,
+        "failedWriteCount": 1,
+        "errorName": "QuotaExceededError"
+      },
+      "expectedSaveError": "This browser could not save the task edit.",
+      "expectedUnchangedTaskIds": [
+        "task-local-budget-review",
+        "task-local-library-return",
+        "task-local-archive-receipts"
       ]
     }
   }
